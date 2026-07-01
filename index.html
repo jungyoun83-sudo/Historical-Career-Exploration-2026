@@ -1,0 +1,1875 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>진로 탐색 챗봇 v2 - 나래와 함께</title>
+<style>
+:root{
+  --primary:#4F6BED;--primary-dark:#3A52C4;--primary-light:#EEF1FE;
+  --accent:#FF9F43;--accent2:#2ED1A4;--bg:#F5F7FB;--text:#2D3142;
+  --muted:#8A8FA3;--card:#FFFFFF;--border:#E3E7F1;
+  --bot-bubble:#FFFFFF;--user-bubble:#4F6BED;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;margin:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;background:var(--bg);color:var(--text);line-height:1.6;}
+.app-shell{max-width:1100px;margin:0 auto;height:100vh;display:flex;flex-direction:row;overflow:hidden;}
+
+/* 헤더/진행바 */
+/* ── 3단 레이아웃 ── */
+/* 좌: 단계 표시 */
+.steps-panel{width:168px;min-width:148px;flex-shrink:0;background:linear-gradient(180deg,#f8f9ff 0%,#fff 100%);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:0;overflow-y:auto;}
+.steps-panel-top{padding:20px 16px 16px;border-bottom:1px solid var(--border);}
+.steps-panel-logo{font-size:1.8rem;line-height:1;margin-bottom:4px;}
+
+/* ── 강점 표시 (왼쪽 패널 하단) ── */
+.strength-display{padding:10px 14px 12px;border-top:1px solid #e2e6f4;margin-top:4px;}
+.sd-title{font-size:.64rem;font-weight:800;color:var(--primary);letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px;}
+.sd-chips{display:flex;flex-direction:column;gap:4px;}
+.sd-chip{background:linear-gradient(135deg,#6366f1,#4F6BED);color:#fff;border-radius:7px;padding:4px 8px;font-size:.67rem;font-weight:600;line-height:1.3;}
+/* ── 인물 외부 링크 버튼 ── */
+.fig-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.fig-link-btn{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1.5px solid var(--border);border-radius:8px;padding:6px 12px;font-size:.78rem;font-weight:600;color:var(--primary-dark);text-decoration:none;cursor:pointer;transition:.15s;}
+.fig-link-btn:hover{background:var(--primary-light);border-color:var(--primary);}
+.fig-link-btn.yt{border-color:#FF0000;color:#CC0000;}
+.fig-link-btn.yt:hover{background:#fff5f5;}
+/* ── 프롬프트 버전 카드 ── */
+.pv-wrap{display:flex;flex-direction:column;gap:10px;margin-top:4px;}
+.pv-card{background:#f8f9ff;border:1.5px solid #c7d2fe;border-radius:10px;padding:10px 12px;}
+.pv-card.direct{border-style:dashed;border-color:#a5b4fc;}
+.pv-num{font-size:.68rem;font-weight:800;color:var(--primary);letter-spacing:.5px;margin-bottom:4px;}
+.pv-text{font-size:.78rem;color:#374151;line-height:1.55;margin-bottom:8px;}
+.pv-pick-btn{background:var(--primary);color:#fff;border:none;border-radius:7px;padding:5px 14px;font-size:.78rem;font-weight:700;cursor:pointer;transition:.15s;}
+.pv-pick-btn:hover{background:var(--primary-dark);}
+.pv-pick-btn:disabled{background:#c7d2fe;cursor:default;}
+.pv-textarea{width:100%;border:1.5px solid #c7d2fe;border-radius:7px;padding:7px 10px;font-size:.8rem;font-family:inherit;resize:vertical;margin-bottom:6px;box-sizing:border-box;}
+.steps-panel-title{font-size:0.68rem;font-weight:800;color:var(--primary);letter-spacing:.8px;text-transform:uppercase;}
+/* 세로 진행 단계 */
+.progress-v{display:flex;flex-direction:column;padding:16px 12px 16px;}
+.progress-v .ps{display:flex;gap:10px;align-items:flex-start;}
+.progress-v .ps-col{display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:26px;}
+.progress-v .dot{width:26px;height:26px;border-radius:50%;background:#f0f2f8;border:2px solid #dde0ee;color:#aab;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.68rem;flex-shrink:0;transition:all .3s ease;position:relative;z-index:1;}
+.progress-v .dot svg{display:none;width:12px;height:12px;}
+.progress-v .ps-line{width:2px;min-height:20px;background:#e8eaf0;margin:1px 0;border-radius:1px;transition:background .3s ease;}
+.progress-v .lbl-wrap{display:flex;flex-direction:column;padding-top:3px;padding-bottom:20px;}
+.progress-v .lbl{font-size:0.72rem;color:#b0b4c8;font-weight:500;line-height:1.35;transition:all .3s ease;}
+/* ACTIVE */
+@keyframes pulse-ring{0%{box-shadow:0 0 0 0 rgba(79,107,237,.6),0 3px 16px rgba(79,107,237,.5);}70%{box-shadow:0 0 0 8px rgba(79,107,237,0),0 3px 16px rgba(79,107,237,.5);}100%{box-shadow:0 0 0 0 rgba(79,107,237,0),0 3px 16px rgba(79,107,237,.5);}}
+@keyframes arrow-bounce{0%,100%{transform:translateX(0);}50%{transform:translateX(3px);}}
+.progress-v .ps.active{background:linear-gradient(135deg,#eef1fe 0%,#e8edff 100%);border-radius:10px;margin:-4px -6px;padding:4px 6px;border:1.5px solid #c7d2fe;}
+.progress-v .ps.active .dot{background:linear-gradient(135deg,var(--primary),#6B84F0);border-color:transparent;color:#fff;width:32px;height:32px;font-size:.8rem;animation:pulse-ring 1.6s ease-out infinite;margin-left:-3px;font-weight:900;}
+.progress-v .ps.active .lbl{color:var(--primary-dark);font-weight:900;font-size:0.82rem;}
+.progress-v .ps.active .lbl-now{display:inline-flex;align-items:center;gap:3px;background:linear-gradient(135deg,var(--primary),#6B84F0);color:#fff;font-size:.6rem;font-weight:800;border-radius:5px;padding:2px 7px;margin-top:3px;letter-spacing:.3px;box-shadow:0 2px 6px rgba(79,107,237,.35);}
+.progress-v .ps.active .lbl-now::before{content:'▶';font-size:.5rem;animation:arrow-bounce .8s ease-in-out infinite;}
+/* DONE */
+.progress-v .ps.done .dot{background:linear-gradient(135deg,#34d399,#10b981);border-color:transparent;color:#fff;}
+.progress-v .ps.done .dot .num-txt{display:none;}
+.progress-v .ps.done .dot svg{display:block;}
+.progress-v .ps.done .ps-line{background:linear-gradient(180deg,#34d399,#10b981);}
+.progress-v .ps.done .lbl{color:#6b7280;}
+/* DONE — 뒤로가기 호버 */
+.progress-v .ps.done.back-nav .dot{cursor:pointer;transition:all .2s;}
+.progress-v .ps.done.back-nav:hover .dot{background:linear-gradient(135deg,#6366f1,#4F6BED);transform:scale(1.12);box-shadow:0 0 0 3px rgba(99,102,241,.25);}
+.progress-v .ps.done.back-nav:hover .lbl{color:var(--primary);font-weight:600;cursor:pointer;}
+.progress-v .lbl-now{display:none;}
+.progress-v .lbl-back{font-size:.58rem;color:var(--primary);display:none;margin-top:1px;}
+.progress-v .ps.done.back-nav:hover .lbl-back{display:block;}
+/* 가운데: 채팅 */
+.chat-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+/* 우: 나래 정보 패널 */
+/* info-panel 제거 */
+/* ── SDS 결과지 카드 ── */
+.rs-sheet{background:#fff;border:1.5px solid #c7d2fe;border-radius:12px;overflow:hidden;max-width:460px;box-shadow:0 3px 14px rgba(79,107,237,.10);}
+.rs-hdr{background:#1e3a8a;color:#fff;padding:10px 16px;display:flex;align-items:center;gap:8px;font-size:.88rem;}
+.rs-num{background:#fff;color:#1e3a8a;border-radius:4px;padding:1px 7px;font-weight:900;font-size:.8rem;flex-shrink:0;}
+.rs-hdrsub{font-size:.68rem;opacity:.65;margin-left:auto;}
+.rs-tbl{width:100%;border-collapse:collapse;font-size:.72rem;}
+.rs-tbl th,.rs-tbl td{border:1px solid #e0e7ef;padding:5px 7px;text-align:center;vertical-align:middle;}
+.rs-tbl thead{background:#f0f4ff;}
+.rs-tbl th{font-size:.69rem;font-weight:600;}
+.rs-tbl small{font-weight:400;font-size:.65rem;display:block;}
+.rs-code-td{font-weight:800;color:#1e3a8a;font-size:.85rem;}
+.rs-foot{font-size:.67rem;color:#94a3b8;margin:0;padding:7px 14px 8px;background:#f8faff;border-top:1px solid #e0e7ef;}
+/* 헤더 */
+header.top{padding:10px 16px;background:#fff;border-bottom:1px solid var(--border);}
+header.top h1{font-size:0.98rem;margin:0;color:var(--primary-dark);font-weight:700;}
+.progress-h{display:none;}
+
+/* 채팅창 */
+.chat-window{flex:1;overflow-y:auto;padding:16px 16px 80px;display:flex;flex-direction:column;gap:10px;background:var(--bg);scroll-behavior:smooth;}
+.msg-row{display:flex;gap:8px;align-items:flex-end;max-width:100%;}
+.msg-row.bot{justify-content:flex-start;}
+.msg-row.user{justify-content:flex-end;}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;box-shadow:0 2px 6px rgba(79,107,237,.3);}
+.bubble{max-width:76%;padding:10px 14px;border-radius:16px;font-size:0.92rem;white-space:pre-wrap;box-shadow:0 1px 2px rgba(20,30,60,0.05);}
+.msg-row.bot .bubble{background:var(--bot-bubble);border:1px solid var(--border);border-bottom-left-radius:4px;border-left:3px solid var(--primary-light);}
+.msg-row.user .bubble{background:var(--user-bubble);color:#fff;border-bottom-right-radius:4px;}
+
+/* 버튼류 */
+.quick-replies{display:flex;flex-wrap:wrap;gap:7px;margin:3px 0 3px 40px;}
+.qr-btn{background:#fff;border:1.5px solid var(--primary);color:var(--primary-dark);border-radius:999px;padding:7px 15px;font-size:0.83rem;font-weight:700;cursor:pointer;transition:.15s;font-family:inherit;}
+.qr-btn:hover{background:var(--primary-light);}
+.qr-btn:disabled{opacity:.4;cursor:not-allowed;}
+.qr-btn.ghost{border-color:var(--border);color:var(--muted);}
+.qr-btn.accent{border-color:var(--accent);color:#c9701c;}
+.qr-btn.accent:hover{background:#fff4e8;}
+.qr-btn.selected{background:var(--primary);color:#fff;}
+
+/* 다중선택 컨테이너 */
+.multi-select-wrap{margin:3px 0 3px 40px;}
+.multi-select-wrap .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px;}
+.multi-select-wrap .confirm-btn{margin-top:4px;}
+
+/* 척도 */
+.scale-replies{display:flex;flex-wrap:wrap;gap:5px;margin:3px 0 3px 40px;}
+.scale-replies .qr-btn{padding:7px 12px;min-width:44px;text-align:center;font-size:0.78rem;}
+
+/* 인물 카드 */
+.fig-card{display:flex;gap:10px;align-items:flex-start;}
+.fig-icon{font-size:2rem;background:var(--primary-light);border-radius:10px;width:48px;height:48px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.fig-meta h3{margin:0 0 2px;font-size:1rem;}
+.fig-meta .era{color:var(--muted);font-size:0.78rem;margin-bottom:5px;}
+.badge{display:inline-block;background:var(--primary);color:#fff;padding:2px 8px;border-radius:999px;font-size:0.7rem;font-weight:700;margin-right:4px;}
+.badge.world{background:var(--accent);}
+.badge.match{background:var(--accent2);}
+.chip{display:inline-block;background:var(--primary-light);color:var(--primary-dark);padding:2px 8px;border-radius:999px;font-size:0.7rem;margin:2px 2px 2px 0;}
+.subblock{margin-top:8px;}
+.subblock h4{margin:0 0 2px;font-size:0.83rem;color:var(--primary-dark);}
+.subblock p{margin:0;font-size:0.83rem;}
+
+/* 한국/세계 비교 카드 */
+.dual-card{display:flex;gap:10px;flex-wrap:wrap;}
+.dual-card .side{flex:1;min-width:200px;border:1.5px solid var(--border);border-radius:12px;padding:12px;background:#fff;}
+.dual-card .side.kor{border-color:#3A52C4;}
+.dual-card .side.world{border-color:var(--accent);}
+.dual-card .side-label{font-size:0.72rem;font-weight:700;margin-bottom:6px;}
+.dual-card .side.kor .side-label{color:var(--primary-dark);}
+.dual-card .side.world .side-label{color:#c9701c;}
+.dual-card .pick-btn{width:100%;margin-top:10px;border-radius:8px;padding:8px 0;font-size:0.85rem;border:none;font-weight:700;cursor:pointer;font-family:inherit;}
+.dual-card .kor .pick-btn{background:var(--primary);color:#fff;}
+.dual-card .world .pick-btn{background:var(--accent);color:#fff;}
+
+/* 특성바 */
+.trait-row{display:flex;align-items:center;gap:8px;margin-bottom:5px;font-size:0.78rem;}
+.trait-row .tname{width:70px;flex-shrink:0;color:var(--muted);}
+.trait-bar{flex:1;background:var(--border);border-radius:999px;height:7px;overflow:hidden;}
+.trait-bar>div{height:100%;background:linear-gradient(90deg,var(--primary),var(--accent2));border-radius:999px;}
+.trait-val{width:28px;text-align:right;font-weight:700;color:var(--text);font-size:0.78rem;}
+
+/* 최종보고서 */
+.pr-block{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:0.83rem;}
+.pr-block h3,.pr-block h4{margin:0 0 4px;}
+.img-preview{max-width:100%;border-radius:10px;margin-top:6px;border:1px solid var(--border);display:block;}
+
+/* 입력창 */
+.chat-inputbar{display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid var(--border);align-items:flex-end;}
+.chat-inputbar textarea{flex:1;border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:0.9rem;font-family:inherit;resize:none;max-height:88px;min-height:40px;background:#fcfdff;}
+.chat-inputbar button.send{background:var(--primary);color:#fff;border:none;border-radius:12px;padding:9px 16px;font-weight:700;font-size:0.88rem;cursor:pointer;flex-shrink:0;font-family:inherit;}
+.chat-inputbar button.send:hover{background:var(--primary-dark);}
+.chat-inputbar button.send:disabled{opacity:.4;cursor:not-allowed;}
+.chat-inputbar.hidden{display:none;}
+.chat-inputbar input[type=file]{font-size:0.8rem;flex:1;}
+.career-card{border:1px solid var(--border);border-radius:9px;padding:8px 10px;margin-top:5px;font-size:0.83rem;}
+.career-card b{color:var(--primary-dark);}
+
+/* 학번 입력 전용 */
+.sid-input{display:flex;gap:6px;align-items:center;padding:10px 12px;background:#fff;border-top:1px solid var(--border);}
+.sid-input select,.sid-input input[type=number]{border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:0.9rem;font-family:inherit;background:#fcfdff;}
+.sid-input select{width:90px;}
+.sid-input input[type=number]{width:70px;}
+.sid-input button{background:var(--primary);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;}
+
+/* 타이핑 */
+.typing{display:flex;gap:4px;padding:10px 14px;}
+.typing span{width:6px;height:6px;border-radius:50%;background:var(--muted);display:inline-block;animation:blink 1.2s infinite ease-in-out;}
+.typing span:nth-child(2){animation-delay:.2s;}
+.typing span:nth-child(3){animation-delay:.4s;}
+@keyframes blink{0%,80%,100%{opacity:.3;}40%{opacity:1;}}
+
+
+/* 새 메시지 알림 버튼 */
+#newMsgBtn{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--primary);color:#fff;border:none;border-radius:999px;padding:8px 18px;font-size:0.85rem;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(79,107,237,.35);display:none;z-index:100;font-family:inherit;animation:pulse .8s infinite alternate;}
+@keyframes pulse{from{box-shadow:0 4px 12px rgba(79,107,237,.35);}to{box-shadow:0 6px 20px rgba(79,107,237,.65);}}
+/* 인쇄 */
+#printArea{display:none;}
+@media print{
+  body>*:not(#printArea){display:none!important;}
+  #printArea{display:block!important;padding:20px;}
+  #printArea .pr-block{border:1px solid #ccc;border-radius:10px;padding:10px 14px;margin-bottom:10px;}
+}
+
+/* 3학년 인물 선택 카드 */
+.match-pick-card{background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;cursor:pointer;transition:.15s;margin-bottom:0;}
+.match-pick-card:hover{border-color:var(--primary);box-shadow:0 3px 14px rgba(79,107,237,.18);}
+.match-pick-card .pick-select-btn{background:var(--primary);color:#fff;border:none;border-radius:8px;padding:7px 0;width:100%;margin-top:8px;font-size:.82rem;font-weight:700;cursor:pointer;font-family:inherit;}
+.match-pick-card .pick-select-btn:hover{background:var(--primary-dark);}
+
+@media(max-width:620px){
+  .steps-panel{display:none;}
+}
+@media(max-width:520px){
+  .bubble{max-width:86%;font-size:0.88rem;}
+  .quick-replies,.scale-replies,.multi-select-wrap{margin-left:0;}
+  .dual-card{flex-direction:column;}
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- LEFT: 단계 패널 -->
+  <aside class="steps-panel">
+    <div class="steps-panel-top">
+      <div class="steps-panel-logo">🦊</div>
+      <div class="steps-panel-title">진행 단계</div>
+    </div>
+    <div class="progress-v" id="progressBar"></div>
+    <div class="strength-display" id="strengthDisplay" style="display:none">
+      <div class="sd-title">💪 내가 잘하는 것</div>
+      <div id="strengthChips" class="sd-chips"></div>
+    </div>
+  </aside>
+  <!-- CENTER: 채팅 -->
+  <main class="chat-panel">
+    <header class="top">
+      <h1>🧭 나래와 함께하는 진로 탐색</h1>
+    </header>
+    <button id="newMsgBtn" onclick="scrollToBottom()">나래 메시지 보기 ↓</button>
+    <div class="chat-window" id="chatWindow"></div>
+    <!-- 학번 입력 전용 바 -->
+    <div class="sid-input hidden" id="sidBar">
+      <select id="sidGrade"><option value="1">1학년</option><option value="2" selected>2학년</option><option value="3">3학년</option></select>
+      <select id="sidClass">
+        <option value="01">1반</option><option value="02">2반</option><option value="03">3반</option>
+        <option value="04">4반</option><option value="05">5반</option><option value="06">6반</option>
+        <option value="07">7반</option><option value="08">8반</option><option value="09">9반</option>
+        <option value="10">10반</option><option value="11">11반</option><option value="12">12반</option>
+      </select>
+      <input type="number" id="sidNum" min="1" max="40" placeholder="번호">
+      <button onclick="onSidSubmit()">확인</button>
+    </div>
+    <!-- 일반 텍스트 입력 바 -->
+    <div class="chat-inputbar hidden" id="textInputBar">
+      <textarea id="userInput" placeholder="이곳에 입력해 보세요..." rows="1"></textarea>
+      <button class="send" id="sendBtn" onclick="onSend()">전송</button>
+    </div>
+    <!-- 파일 입력 바 -->
+    <div class="chat-inputbar hidden" id="fileInputBar">
+      <input type="file" id="posterImageInput" accept="image/*">
+      <button class="send" onclick="onFileSend()">첨부하기</button>
+      <button class="qr-btn ghost" style="border-radius:8px;" onclick="onFileSkip()">건너뛰기</button>
+    </div>
+  </main>
+</div>
+<div id="printArea"></div>
+
+<!-- 3학년 SSGI-2 학생 데이터 (PDF추출스크립트_3학년.py 실행 후 생성) -->
+<script src="학생데이터_3학년.js"></script>
+<script>
+if(typeof STUDENT_DATA_3==='undefined') var STUDENT_DATA_3=[];
+</script>
+
+<script>
+/* ================================================================
+   학생 데이터 (PDF추출스크립트.py 실행 후 학생데이터.js 내용으로 교체)
+================================================================ */
+const STUDENT_DATA = [{"id":"2-01-01","R":47,"I":43,"A":9,"S":36,"E":19,"C":11},{"id":"2-01-02","R":26,"I":11,"A":40,"S":21,"E":13,"C":9},{"id":"2-01-03","R":15,"I":28,"A":49,"S":43,"E":17,"C":26},{"id":"2-01-04","R":32,"I":13,"A":45,"S":49,"E":17,"C":9},{"id":"2-01-05","R":45,"I":43,"A":64,"S":47,"E":28,"C":32},{"id":"2-01-06","R":26,"I":17,"A":9,"S":45,"E":17,"C":15},{"id":"2-01-07","R":57,"I":81,"A":83,"S":83,"E":47,"C":53},{"id":"2-01-08","R":21,"I":30,"A":85,"S":64,"E":36,"C":9},{"id":"2-01-09","R":28,"I":15,"A":77,"S":45,"E":23,"C":23},{"id":"2-01-10","R":9,"I":9,"A":21,"S":9,"E":9,"C":9},{"id":"2-01-11","R":13,"I":13,"A":30,"S":26,"E":13,"C":11},{"id":"2-01-12","R":36,"I":30,"A":9,"S":13,"E":19,"C":13},{"id":"2-01-13","R":6,"I":13,"A":53,"S":32,"E":19,"C":4},{"id":"2-01-14","R":11,"I":19,"A":4,"S":6,"E":15,"C":6},{"id":"2-01-15","R":15,"I":68,"A":15,"S":21,"E":11,"C":26},{"id":"2-01-16","R":51,"I":68,"A":85,"S":68,"E":83,"C":43},{"id":"2-01-17","R":28,"I":13,"A":13,"S":19,"E":34,"C":26},{"id":"2-01-18","R":11,"I":17,"A":43,"S":49,"E":23,"C":4},{"id":"2-01-19","R":23,"I":55,"A":89,"S":96,"E":72,"C":49},{"id":"2-01-20","R":36,"I":28,"A":89,"S":49,"E":49,"C":26},{"id":"2-01-21","R":19,"I":17,"A":30,"S":32,"E":17,"C":11},{"id":"2-01-22","R":26,"I":13,"A":38,"S":19,"E":13,"C":9},{"id":"2-01-23","R":13,"I":43,"A":9,"S":13,"E":11,"C":28},{"id":"2-01-24","R":4,"I":4,"A":17,"S":11,"E":6,"C":4},{"id":"2-01-25","R":30,"I":47,"A":11,"S":26,"E":70,"C":55},{"id":"2-01-26","R":38,"I":19,"A":72,"S":43,"E":30,"C":15},{"id":"2-01-27","R":32,"I":11,"A":79,"S":30,"E":30,"C":28},{"id":"2-01-28","R":9,"I":9,"A":53,"S":51,"E":34,"C":13},{"id":"2-02-02","R":45,"I":49,"A":89,"S":66,"E":51,"C":49},{"id":"2-02-03","R":47,"I":13,"A":17,"S":53,"E":66,"C":23},{"id":"2-02-04","R":40,"I":32,"A":47,"S":72,"E":74,"C":53},{"id":"2-02-05","R":23,"I":28,"A":49,"S":32,"E":43,"C":15},{"id":"2-02-06","R":74,"I":66,"A":60,"S":74,"E":55,"C":47},{"id":"2-02-07","R":4,"I":4,"A":21,"S":4,"E":4,"C":4},{"id":"2-02-08","R":17,"I":26,"A":77,"S":43,"E":28,"C":9},{"id":"2-02-09","R":15,"I":9,"A":26,"S":51,"E":32,"C":11},{"id":"2-02-11","R":23,"I":57,"A":68,"S":28,"E":32,"C":17},{"id":"2-02-12","R":15,"I":34,"A":77,"S":17,"E":23,"C":21},{"id":"2-02-13","R":55,"I":60,"A":51,"S":30,"E":62,"C":36},{"id":"2-02-14","R":4,"I":4,"A":4,"S":9,"E":4,"C":4},{"id":"2-02-15","R":26,"I":57,"A":72,"S":55,"E":72,"C":49},{"id":"2-02-16","R":11,"I":40,"A":40,"S":19,"E":28,"C":15},{"id":"2-02-17","R":64,"I":9,"A":21,"S":36,"E":30,"C":19},{"id":"2-02-18","R":15,"I":23,"A":45,"S":62,"E":40,"C":9},{"id":"2-02-19","R":32,"I":26,"A":30,"S":47,"E":34,"C":23},{"id":"2-02-20","R":34,"I":34,"A":57,"S":60,"E":19,"C":51},{"id":"2-02-21","R":34,"I":19,"A":83,"S":49,"E":19,"C":4},{"id":"2-02-22","R":30,"I":72,"A":91,"S":64,"E":87,"C":40},{"id":"2-02-23","R":17,"I":36,"A":66,"S":47,"E":57,"C":32},{"id":"2-02-24","R":34,"I":43,"A":28,"S":32,"E":51,"C":28},{"id":"2-02-25","R":11,"I":34,"A":15,"S":57,"E":53,"C":11},{"id":"2-02-26","R":51,"I":13,"A":6,"S":9,"E":11,"C":9},{"id":"2-02-27","R":9,"I":40,"A":49,"S":62,"E":23,"C":53},{"id":"2-03-01","R":30,"I":32,"A":83,"S":34,"E":32,"C":23},{"id":"2-03-02","R":17,"I":23,"A":21,"S":15,"E":66,"C":34},{"id":"2-03-03","R":68,"I":68,"A":30,"S":21,"E":51,"C":60},{"id":"2-03-04","R":17,"I":13,"A":21,"S":34,"E":19,"C":9},{"id":"2-03-05","R":28,"I":4,"A":62,"S":11,"E":13,"C":6},{"id":"2-03-06","R":36,"I":17,"A":6,"S":53,"E":15,"C":40},{"id":"2-03-07","R":28,"I":28,"A":89,"S":36,"E":36,"C":21},{"id":"2-03-08","R":17,"I":53,"A":26,"S":40,"E":38,"C":68},{"id":"2-03-09","R":26,"I":43,"A":15,"S":30,"E":23,"C":23},{"id":"2-03-10","R":34,"I":34,"A":64,"S":62,"E":15,"C":19},{"id":"2-03-12","R":55,"I":55,"A":30,"S":62,"E":81,"C":36},{"id":"2-03-13","R":19,"I":30,"A":45,"S":28,"E":13,"C":13},{"id":"2-03-14","R":17,"I":28,"A":28,"S":34,"E":30,"C":13},{"id":"2-03-15","R":6,"I":36,"A":53,"S":43,"E":32,"C":23},{"id":"2-03-16","R":40,"I":36,"A":57,"S":51,"E":74,"C":87},{"id":"2-03-17","R":28,"I":38,"A":81,"S":72,"E":57,"C":40},{"id":"2-03-18","R":34,"I":79,"A":32,"S":53,"E":94,"C":98},{"id":"2-03-19","R":13,"I":4,"A":57,"S":19,"E":13,"C":6},{"id":"2-03-20","R":43,"I":51,"A":26,"S":30,"E":53,"C":45},{"id":"2-03-21","R":15,"I":9,"A":66,"S":23,"E":13,"C":4},{"id":"2-03-22","R":51,"I":30,"A":57,"S":30,"E":21,"C":30},{"id":"2-03-23","R":47,"I":43,"A":60,"S":57,"E":57,"C":26},{"id":"2-03-24","R":17,"I":17,"A":53,"S":45,"E":40,"C":26},{"id":"2-03-25","R":17,"I":23,"A":36,"S":21,"E":17,"C":17},{"id":"2-03-26","R":4,"I":4,"A":17,"S":11,"E":4,"C":4},{"id":"2-03-27","R":11,"I":15,"A":77,"S":53,"E":47,"C":38},{"id":"2-04-01","R":15,"I":30,"A":11,"S":11,"E":15,"C":11},{"id":"2-04-02","R":30,"I":53,"A":32,"S":64,"E":47,"C":49},{"id":"2-04-03","R":57,"I":68,"A":60,"S":38,"E":53,"C":40},{"id":"2-04-04","R":32,"I":17,"A":51,"S":19,"E":15,"C":21},{"id":"2-04-05","R":17,"I":43,"A":6,"S":43,"E":49,"C":49},{"id":"2-04-06","R":19,"I":4,"A":72,"S":64,"E":43,"C":17},{"id":"2-04-07","R":17,"I":51,"A":43,"S":55,"E":55,"C":62},{"id":"2-04-08","R":23,"I":21,"A":68,"S":51,"E":40,"C":26},{"id":"2-04-09","R":21,"I":26,"A":40,"S":51,"E":21,"C":9},{"id":"2-04-10","R":17,"I":13,"A":66,"S":34,"E":34,"C":17},{"id":"2-04-11","R":19,"I":23,"A":26,"S":19,"E":26,"C":15},{"id":"2-04-12","R":21,"I":89,"A":38,"S":28,"E":43,"C":23},{"id":"2-04-13","R":55,"I":34,"A":62,"S":47,"E":60,"C":34},{"id":"2-04-14","R":26,"I":23,"A":74,"S":64,"E":21,"C":11},{"id":"2-04-15","R":30,"I":30,"A":79,"S":57,"E":23,"C":15},{"id":"2-04-16","R":38,"I":26,"A":70,"S":85,"E":45,"C":26},{"id":"2-04-17","R":28,"I":21,"A":74,"S":28,"E":11,"C":6},{"id":"2-04-18","R":64,"I":32,"A":19,"S":38,"E":62,"C":9},{"id":"2-04-19","R":60,"I":55,"A":60,"S":47,"E":64,"C":28},{"id":"2-04-20","R":17,"I":11,"A":26,"S":30,"E":26,"C":21},{"id":"2-04-21","R":15,"I":15,"A":79,"S":62,"E":28,"C":45},{"id":"2-04-22","R":19,"I":28,"A":49,"S":53,"E":43,"C":19},{"id":"2-04-23","R":30,"I":34,"A":83,"S":62,"E":51,"C":40},{"id":"2-04-24","R":28,"I":57,"A":34,"S":62,"E":74,"C":38},{"id":"2-04-26","R":9,"I":17,"A":15,"S":34,"E":32,"C":11},{"id":"2-04-27","R":45,"I":81,"A":21,"S":21,"E":28,"C":30},{"id":"2-05-01","R":17,"I":11,"A":13,"S":17,"E":9,"C":13},{"id":"2-05-02","R":36,"I":32,"A":66,"S":55,"E":30,"C":17},{"id":"2-05-03","R":23,"I":32,"A":57,"S":34,"E":28,"C":32},{"id":"2-05-04","R":19,"I":26,"A":47,"S":38,"E":15,"C":19},{"id":"2-05-05","R":6,"I":36,"A":47,"S":36,"E":11,"C":6},{"id":"2-05-06","R":23,"I":36,"A":60,"S":30,"E":17,"C":23},{"id":"2-05-07","R":15,"I":36,"A":77,"S":26,"E":23,"C":11},{"id":"2-05-08","R":13,"I":26,"A":60,"S":81,"E":55,"C":17},{"id":"2-05-09","R":15,"I":19,"A":74,"S":53,"E":57,"C":21},{"id":"2-05-10","R":62,"I":40,"A":17,"S":34,"E":72,"C":60},{"id":"2-05-12","R":28,"I":28,"A":38,"S":6,"E":9,"C":21},{"id":"2-05-13","R":38,"I":19,"A":11,"S":17,"E":15,"C":6},{"id":"2-05-14","R":53,"I":13,"A":36,"S":15,"E":64,"C":36},{"id":"2-05-15","R":15,"I":23,"A":36,"S":34,"E":26,"C":17},{"id":"2-05-16","R":4,"I":4,"A":4,"S":30,"E":6,"C":4},{"id":"2-05-17","R":47,"I":55,"A":34,"S":34,"E":19,"C":19},{"id":"2-05-18","R":55,"I":26,"A":53,"S":68,"E":81,"C":89},{"id":"2-05-19","R":28,"I":43,"A":60,"S":43,"E":79,"C":21},{"id":"2-05-20","R":21,"I":34,"A":72,"S":62,"E":32,"C":23},{"id":"2-05-21","R":28,"I":28,"A":64,"S":21,"E":23,"C":4},{"id":"2-05-22","R":60,"I":66,"A":70,"S":49,"E":62,"C":40},{"id":"2-05-23","R":19,"I":6,"A":89,"S":53,"E":34,"C":17},{"id":"2-05-24","R":51,"I":26,"A":60,"S":28,"E":36,"C":13},{"id":"2-05-25","R":17,"I":53,"A":30,"S":49,"E":45,"C":30},{"id":"2-05-26","R":21,"I":34,"A":15,"S":43,"E":17,"C":26},{"id":"2-05-27","R":51,"I":34,"A":11,"S":13,"E":9,"C":17},{"id":"2-05-28","R":17,"I":11,"A":47,"S":30,"E":6,"C":4},{"id":"2-06-01","R":11,"I":30,"A":66,"S":62,"E":66,"C":43},{"id":"2-06-02","R":36,"I":19,"A":81,"S":62,"E":45,"C":19},{"id":"2-06-03","R":34,"I":57,"A":6,"S":9,"E":62,"C":72},{"id":"2-06-04","R":64,"I":30,"A":43,"S":32,"E":32,"C":19},{"id":"2-06-05","R":32,"I":32,"A":21,"S":30,"E":30,"C":34},{"id":"2-06-06","R":23,"I":15,"A":9,"S":30,"E":21,"C":13},{"id":"2-06-07","R":13,"I":32,"A":55,"S":15,"E":36,"C":11},{"id":"2-06-08","R":19,"I":66,"A":19,"S":45,"E":34,"C":53},{"id":"2-06-09","R":15,"I":57,"A":79,"S":53,"E":43,"C":38},{"id":"2-06-10","R":23,"I":38,"A":60,"S":38,"E":30,"C":28},{"id":"2-06-11","R":4,"I":23,"A":21,"S":19,"E":6,"C":6},{"id":"2-06-12","R":19,"I":13,"A":15,"S":28,"E":32,"C":4},{"id":"2-06-13","R":17,"I":23,"A":60,"S":32,"E":11,"C":4},{"id":"2-06-14","R":32,"I":19,"A":36,"S":13,"E":26,"C":17},{"id":"2-06-15","R":23,"I":21,"A":4,"S":6,"E":26,"C":28},{"id":"2-06-16","R":11,"I":23,"A":43,"S":26,"E":21,"C":19},{"id":"2-06-17","R":32,"I":6,"A":4,"S":11,"E":17,"C":6},{"id":"2-06-18","R":26,"I":19,"A":49,"S":17,"E":11,"C":9},{"id":"2-06-19","R":74,"I":83,"A":45,"S":6,"E":13,"C":13},{"id":"2-06-20","R":0,"I":0,"A":15,"S":11,"E":2,"C":2},{"id":"2-06-21","R":15,"I":4,"A":49,"S":23,"E":6,"C":6},{"id":"2-06-22","R":34,"I":72,"A":15,"S":9,"E":40,"C":34},{"id":"2-06-23","R":13,"I":34,"A":11,"S":19,"E":13,"C":11},{"id":"2-06-24","R":4,"I":13,"A":13,"S":34,"E":11,"C":9},{"id":"2-06-25","R":26,"I":40,"A":66,"S":62,"E":45,"C":49},{"id":"2-06-26","R":13,"I":83,"A":32,"S":70,"E":11,"C":4},{"id":"2-06-27","R":9,"I":36,"A":30,"S":34,"E":15,"C":13},{"id":"2-07-01","R":19,"I":21,"A":89,"S":34,"E":32,"C":23},{"id":"2-07-02","R":17,"I":77,"A":34,"S":45,"E":21,"C":21},{"id":"2-07-03","R":9,"I":17,"A":26,"S":19,"E":19,"C":17},{"id":"2-07-04","R":23,"I":40,"A":11,"S":19,"E":26,"C":15},{"id":"2-07-06","R":74,"I":77,"A":64,"S":51,"E":19,"C":49},{"id":"2-07-07","R":13,"I":15,"A":6,"S":19,"E":64,"C":55},{"id":"2-07-09","R":21,"I":9,"A":94,"S":40,"E":30,"C":15},{"id":"2-07-10","R":19,"I":34,"A":49,"S":43,"E":15,"C":4},{"id":"2-07-11","R":19,"I":79,"A":40,"S":21,"E":62,"C":81},{"id":"2-07-12","R":21,"I":23,"A":64,"S":64,"E":70,"C":43},{"id":"2-07-13","R":28,"I":4,"A":55,"S":43,"E":32,"C":9},{"id":"2-07-14","R":21,"I":15,"A":40,"S":17,"E":23,"C":19},{"id":"2-07-15","R":13,"I":34,"A":11,"S":21,"E":19,"C":13},{"id":"2-07-16","R":19,"I":47,"A":53,"S":51,"E":55,"C":26},{"id":"2-07-17","R":36,"I":17,"A":66,"S":70,"E":68,"C":15},{"id":"2-07-18","R":17,"I":13,"A":70,"S":68,"E":40,"C":23},{"id":"2-07-19","R":15,"I":19,"A":6,"S":30,"E":23,"C":4},{"id":"2-07-20","R":55,"I":4,"A":6,"S":11,"E":85,"C":32},{"id":"2-07-21","R":11,"I":79,"A":13,"S":28,"E":15,"C":15},{"id":"2-07-22","R":23,"I":17,"A":45,"S":19,"E":23,"C":17},{"id":"2-07-23","R":64,"I":32,"A":62,"S":34,"E":40,"C":6},{"id":"2-07-24","R":15,"I":40,"A":43,"S":30,"E":36,"C":36},{"id":"2-07-25","R":30,"I":47,"A":47,"S":23,"E":57,"C":47},{"id":"2-07-26","R":17,"I":36,"A":19,"S":28,"E":15,"C":9},{"id":"2-07-27","R":21,"I":60,"A":9,"S":19,"E":23,"C":17},{"id":"2-08-01","R":26,"I":28,"A":49,"S":43,"E":32,"C":49},{"id":"2-08-02","R":64,"I":30,"A":26,"S":45,"E":49,"C":26},{"id":"2-08-03","R":21,"I":30,"A":38,"S":32,"E":21,"C":17},{"id":"2-08-04","R":40,"I":55,"A":23,"S":21,"E":13,"C":21},{"id":"2-08-05","R":26,"I":34,"A":51,"S":57,"E":57,"C":23},{"id":"2-08-06","R":19,"I":11,"A":13,"S":26,"E":11,"C":11},{"id":"2-08-07","R":40,"I":38,"A":55,"S":74,"E":53,"C":32},{"id":"2-08-08","R":9,"I":13,"A":19,"S":11,"E":11,"C":9},{"id":"2-08-09","R":4,"I":15,"A":11,"S":66,"E":49,"C":17},{"id":"2-08-10","R":40,"I":81,"A":6,"S":28,"E":72,"C":81},{"id":"2-08-11","R":11,"I":6,"A":36,"S":11,"E":4,"C":4},{"id":"2-08-12","R":32,"I":19,"A":87,"S":87,"E":72,"C":21},{"id":"2-08-13","R":77,"I":66,"A":81,"S":94,"E":79,"C":49},{"id":"2-08-15","R":17,"I":6,"A":68,"S":26,"E":9,"C":6},{"id":"2-08-16","R":43,"I":30,"A":15,"S":28,"E":34,"C":17},{"id":"2-08-17","R":11,"I":21,"A":49,"S":45,"E":49,"C":49},{"id":"2-08-18","R":53,"I":43,"A":94,"S":74,"E":68,"C":30},{"id":"2-08-19","R":47,"I":70,"A":19,"S":21,"E":34,"C":6},{"id":"2-08-20","R":23,"I":64,"A":64,"S":74,"E":51,"C":51},{"id":"2-08-21","R":17,"I":38,"A":96,"S":32,"E":36,"C":38},{"id":"2-08-22","R":60,"I":51,"A":53,"S":49,"E":28,"C":11},{"id":"2-08-23","R":34,"I":72,"A":32,"S":49,"E":26,"C":26},{"id":"2-08-24","R":21,"I":21,"A":11,"S":15,"E":21,"C":13},{"id":"2-08-25","R":49,"I":17,"A":23,"S":38,"E":51,"C":21},{"id":"2-08-26","R":17,"I":9,"A":36,"S":47,"E":36,"C":30},{"id":"2-08-27","R":11,"I":38,"A":36,"S":19,"E":23,"C":36},{"id":"2-09-01","R":45,"I":38,"A":74,"S":60,"E":36,"C":23},{"id":"2-09-02","R":23,"I":32,"A":89,"S":43,"E":28,"C":36},{"id":"2-09-03","R":19,"I":49,"A":34,"S":83,"E":85,"C":79},{"id":"2-09-04","R":51,"I":77,"A":13,"S":28,"E":64,"C":47},{"id":"2-09-05","R":9,"I":32,"A":26,"S":26,"E":9,"C":4},{"id":"2-09-06","R":30,"I":32,"A":49,"S":36,"E":34,"C":17},{"id":"2-09-07","R":55,"I":43,"A":64,"S":74,"E":43,"C":34},{"id":"2-09-08","R":13,"I":40,"A":55,"S":28,"E":13,"C":11},{"id":"2-09-09","R":11,"I":19,"A":47,"S":9,"E":6,"C":11},{"id":"2-09-10","R":19,"I":43,"A":17,"S":19,"E":43,"C":30},{"id":"2-09-11","R":30,"I":32,"A":62,"S":57,"E":47,"C":17},{"id":"2-09-12","R":51,"I":57,"A":43,"S":43,"E":38,"C":62},{"id":"2-09-13","R":17,"I":6,"A":32,"S":19,"E":9,"C":4},{"id":"2-09-14","R":38,"I":34,"A":81,"S":87,"E":55,"C":34},{"id":"2-09-15","R":19,"I":6,"A":68,"S":19,"E":17,"C":17},{"id":"2-09-16","R":4,"I":32,"A":6,"S":36,"E":26,"C":17},{"id":"2-09-17","R":19,"I":15,"A":38,"S":15,"E":4,"C":6},{"id":"2-09-18","R":13,"I":23,"A":72,"S":64,"E":30,"C":6},{"id":"2-09-19","R":15,"I":9,"A":34,"S":4,"E":4,"C":6},{"id":"2-09-20","R":17,"I":23,"A":68,"S":38,"E":17,"C":9},{"id":"2-09-21","R":11,"I":13,"A":11,"S":30,"E":13,"C":11},{"id":"2-09-22","R":38,"I":23,"A":32,"S":36,"E":19,"C":17},{"id":"2-09-23","R":19,"I":28,"A":13,"S":30,"E":30,"C":26},{"id":"2-09-24","R":62,"I":47,"A":57,"S":49,"E":36,"C":21},{"id":"2-09-25","R":66,"I":26,"A":43,"S":38,"E":15,"C":6},{"id":"2-09-26","R":17,"I":55,"A":62,"S":83,"E":83,"C":43},{"id":"2-09-27","R":47,"I":28,"A":74,"S":55,"E":70,"C":45},{"id":"2-10-01","R":17,"I":28,"A":21,"S":57,"E":34,"C":28},{"id":"2-10-02","R":15,"I":13,"A":15,"S":28,"E":19,"C":13},{"id":"2-10-03","R":23,"I":32,"A":47,"S":70,"E":28,"C":9},{"id":"2-10-04","R":26,"I":40,"A":70,"S":60,"E":32,"C":32},{"id":"2-10-05","R":19,"I":11,"A":36,"S":28,"E":11,"C":11},{"id":"2-10-06","R":36,"I":32,"A":68,"S":60,"E":17,"C":13},{"id":"2-10-07","R":15,"I":23,"A":40,"S":47,"E":28,"C":17},{"id":"2-10-08","R":23,"I":55,"A":51,"S":60,"E":51,"C":53},{"id":"2-10-09","R":28,"I":34,"A":30,"S":43,"E":21,"C":21},{"id":"2-10-10","R":13,"I":43,"A":40,"S":47,"E":38,"C":32},{"id":"2-10-11","R":38,"I":21,"A":62,"S":30,"E":45,"C":21},{"id":"2-10-12","R":51,"I":45,"A":74,"S":19,"E":26,"C":19},{"id":"2-10-13","R":57,"I":68,"A":77,"S":38,"E":51,"C":43},{"id":"2-10-14","R":15,"I":23,"A":64,"S":62,"E":85,"C":45},{"id":"2-10-15","R":9,"I":49,"A":47,"S":43,"E":9,"C":9},{"id":"2-10-17","R":21,"I":77,"A":47,"S":11,"E":4,"C":11},{"id":"2-10-18","R":45,"I":45,"A":62,"S":77,"E":72,"C":30},{"id":"2-10-19","R":45,"I":38,"A":34,"S":57,"E":43,"C":28},{"id":"2-10-20","R":47,"I":38,"A":66,"S":15,"E":38,"C":28},{"id":"2-10-21","R":60,"I":94,"A":32,"S":34,"E":51,"C":62},{"id":"2-10-22","R":26,"I":57,"A":17,"S":21,"E":30,"C":19},{"id":"2-10-23","R":40,"I":38,"A":40,"S":32,"E":38,"C":23},{"id":"2-10-24","R":9,"I":17,"A":13,"S":9,"E":19,"C":13},{"id":"2-10-25","R":28,"I":23,"A":38,"S":23,"E":23,"C":21},{"id":"2-10-26","R":21,"I":45,"A":55,"S":40,"E":17,"C":9},{"id":"2-10-28","R":23,"I":28,"A":53,"S":36,"E":15,"C":17},{"id":"2-10-29","R":57,"I":36,"A":36,"S":43,"E":36,"C":23},{"id":"2-11-01","R":21,"I":23,"A":23,"S":15,"E":40,"C":19},{"id":"2-11-02","R":23,"I":23,"A":79,"S":51,"E":36,"C":17},{"id":"2-11-03","R":38,"I":51,"A":89,"S":40,"E":40,"C":30},{"id":"2-11-04","R":13,"I":17,"A":53,"S":47,"E":28,"C":23},{"id":"2-11-05","R":53,"I":60,"A":30,"S":64,"E":62,"C":74},{"id":"2-11-06","R":21,"I":11,"A":21,"S":11,"E":11,"C":9},{"id":"2-11-07","R":21,"I":68,"A":96,"S":68,"E":57,"C":53},{"id":"2-11-08","R":13,"I":9,"A":34,"S":17,"E":9,"C":6},{"id":"2-11-09","R":38,"I":32,"A":79,"S":43,"E":70,"C":43},{"id":"2-11-10","R":23,"I":36,"A":6,"S":49,"E":57,"C":13},{"id":"2-11-11","R":64,"I":98,"A":83,"S":55,"E":57,"C":77},{"id":"2-11-12","R":6,"I":4,"A":2,"S":13,"E":6,"C":4},{"id":"2-11-13","R":49,"I":68,"A":49,"S":51,"E":47,"C":62},{"id":"2-11-14","R":17,"I":36,"A":60,"S":49,"E":23,"C":21},{"id":"2-11-15","R":26,"I":43,"A":70,"S":72,"E":51,"C":36},{"id":"2-11-16","R":11,"I":11,"A":38,"S":38,"E":11,"C":4},{"id":"2-11-17","R":40,"I":28,"A":13,"S":6,"E":6,"C":4},{"id":"2-11-18","R":19,"I":30,"A":30,"S":17,"E":6,"C":15},{"id":"2-11-19","R":17,"I":23,"A":23,"S":21,"E":26,"C":23},{"id":"2-11-20","R":26,"I":62,"A":83,"S":74,"E":30,"C":21},{"id":"2-11-21","R":38,"I":13,"A":40,"S":36,"E":36,"C":21},{"id":"2-11-22","R":15,"I":6,"A":36,"S":28,"E":21,"C":4},{"id":"2-11-23","R":53,"I":53,"A":51,"S":64,"E":53,"C":21},{"id":"2-11-24","R":4,"I":21,"A":26,"S":45,"E":34,"C":13},{"id":"2-11-25","R":28,"I":47,"A":6,"S":15,"E":23,"C":23},{"id":"2-11-26","R":45,"I":11,"A":40,"S":28,"E":21,"C":28},{"id":"2-11-27","R":23,"I":26,"A":17,"S":19,"E":55,"C":28},{"id":"2-12-01","R":43,"I":64,"A":15,"S":32,"E":68,"C":40},{"id":"2-12-02","R":4,"I":4,"A":6,"S":17,"E":9,"C":4},{"id":"2-12-03","R":4,"I":4,"A":40,"S":4,"E":4,"C":4},{"id":"2-12-04","R":40,"I":30,"A":62,"S":64,"E":26,"C":17},{"id":"2-12-05","R":17,"I":49,"A":21,"S":32,"E":28,"C":9},{"id":"2-12-06","R":6,"I":17,"A":21,"S":28,"E":6,"C":4},{"id":"2-12-07","R":87,"I":60,"A":4,"S":30,"E":47,"C":15},{"id":"2-12-08","R":38,"I":32,"A":23,"S":28,"E":30,"C":13},{"id":"2-12-09","R":17,"I":17,"A":36,"S":34,"E":40,"C":26},{"id":"2-12-10","R":17,"I":6,"A":47,"S":17,"E":68,"C":28},{"id":"2-12-11","R":64,"I":32,"A":6,"S":17,"E":17,"C":21},{"id":"2-12-12","R":57,"I":17,"A":21,"S":28,"E":36,"C":34},{"id":"2-12-13","R":51,"I":11,"A":51,"S":28,"E":13,"C":13},{"id":"2-12-14","R":30,"I":13,"A":11,"S":17,"E":15,"C":13},{"id":"2-12-15","R":49,"I":30,"A":68,"S":68,"E":62,"C":49},{"id":"2-12-16","R":15,"I":21,"A":51,"S":70,"E":64,"C":23},{"id":"2-12-17","R":17,"I":21,"A":43,"S":55,"E":32,"C":17},{"id":"2-12-18","R":17,"I":19,"A":51,"S":34,"E":28,"C":15},{"id":"2-12-19","R":4,"I":11,"A":34,"S":19,"E":15,"C":4},{"id":"2-12-21","R":11,"I":70,"A":83,"S":53,"E":79,"C":30},{"id":"2-12-24","R":28,"I":17,"A":34,"S":38,"E":66,"C":45},{"id":"2-12-25","R":60,"I":36,"A":13,"S":19,"E":11,"C":11},{"id":"2-12-26","R":60,"I":36,"A":26,"S":34,"E":21,"C":15},{"id":"2-12-27","R":30,"I":74,"A":51,"S":38,"E":79,"C":45}];
+
+/* ================================================================
+   흥미 카테고리 정의
+================================================================ */
+const INTEREST_CATEGORIES = [
+  {key:'art',     label:'예술·창작',    icon:'🎨', keywords:['그림','미술','음악','글쓰기','영상','애니메이션','서예','디자인','사진','공예']},
+  {key:'sci',     label:'과학·기술',    icon:'🔬', keywords:['과학','실험','코딩','기계','발명','수학','화학','물리','공학','만들기','생물','연구','프로그래밍']},
+  {key:'people',  label:'사람·봉사',    icon:'🤝', keywords:['봉사','교육','돌봄','상담','의료','사회','복지','가르치기','친구']},
+  {key:'nature',  label:'자연·야외',    icon:'🌿', keywords:['자연','캠핑','동물','식물','바다','산','환경','탐험']},
+  {key:'sports',  label:'도전·스포츠',  icon:'⚡', keywords:['운동','스포츠','체육','경쟁','도전','여행','모험']},
+  {key:'history', label:'독서·역사',    icon:'📚', keywords:['독서','역사','글쓰기','철학','사회','토론','법','정치']},
+  {key:'lead',    label:'말하기·리더',  icon:'🎤', keywords:['리더십','발표','방송','말하기','창업','경영','기획','설득']}
+];
+
+/* ================================================================
+   역사인물 DB (한국 9 + 세계 9) — RIASEC 점수 + 흥미 태그
+================================================================ */
+const FIGURES = [
+  /* ── 한국 인물 ── */
+  {id:'sejong',    careers:[{job:'언어학자·국어학자',reason:'언어와 문자를 연구하고 발전시켜요.'},{job:'교육과정 개발자',reason:'더 나은 배움의 방법을 설계해요.'},{job:'AI·자연어처리 연구원',reason:'언어를 이해하는 기술을 개발해요.'},{job:'문화정책 기획자',reason:'문화와 예술을 발전시키는 정책을 만들어요.'}],
+   gender:'M',    nation:'kor', name:'세종대왕', links:{wiki:'https://ko.wikipedia.org/wiki/세종대왕',yt:'https://www.youtube.com/results?search_query=세종대왕+역사'},         icon:'👑', era:'조선 (1397~1450)',
+   R:30,I:80,A:50,S:60,E:75,C:65,
+   tags:['독서','역사','음악','수학','과학','발명','정치','언어'],
+   info:'조선의 4대 왕으로 훈민정음을 창제하고 과학·문화를 크게 발전시켰어요.',
+   achievements:'한글 창제, 측우기·혼천의 등 과학 기구 개발, 다양한 인재 등용.',
+   lessons:'백성을 먼저 생각하는 마음, 끊임없이 배우고 연구하는 자세.',
+   mbti:'INFJ', keywords:['애민정신','학구열','협업','혁신'],
+   qna:{childhood:'밤새 책을 읽다가 아버지가 책을 치워도 숨겨두고 읽었을 만큼 독서를 사랑했어요.',
+        quote:'"백성이 글을 몰라 자기 뜻을 펴지 못하니 이를 가엾게 여겨 새 글자를 만들었다."',
+        modernJob:'오늘날이라면 국가 정책을 연구하고 결정하는 \'대통령\' 혹은 다양한 분야를 이끄는 \'연구소장\'과 비슷할 거예요.'}},
+
+  {id:'yisunsin',    careers:[{job:'군인·장교',reason:'국가와 국민을 지키는 직업이에요.'},{job:'위기관리 전문가',reason:'위기 상황에서 최선의 전략을 찾아요.'},{job:'해양공학자',reason:'바다와 관련된 기술을 연구·개발해요.'},{job:'소방관·구조대원',reason:'위험에서 사람들을 구하는 직업이에요.'}],
+   gender:'M',  nation:'kor', name:'이순신', links:{wiki:'https://ko.wikipedia.org/wiki/이순신',yt:'https://www.youtube.com/results?search_query=이순신+장군+역사'},           icon:'⚓', era:'조선 (1545~1598)',
+   R:80,I:60,A:20,S:40,E:70,C:75,
+   tags:['역사','전략','리더십','바다','운동','체육'],
+   info:'임진왜란 당시 거북선과 뛰어난 전술로 수군을 이끈 무신이에요.',
+   achievements:'한산도대첩 등 주요 해전 연승, 철저한 정보 분석과 준비.',
+   lessons:'맡은 일에 대한 책임감, 철저한 준비와 분석의 중요성.',
+   mbti:'ISTJ', keywords:['책임감','전략','냉철함','애국심'],
+   qna:{childhood:'어릴 때부터 동네 아이들과 전쟁놀이를 하면 늘 대장을 맡았고 활쏘기를 열심히 연습했어요.',
+        quote:'"죽고자 하면 살 것이고, 살고자 하면 죽을 것이다."',
+        modernJob:'오늘날이라면 함대를 지휘하는 \'해군 장성\'이나 위기 상황을 이끄는 \'전략 컨설턴트\'와 비슷할 거예요.'}},
+
+  {id:'sinsaimdang',careers:[{job:'화가·일러스트레이터',reason:'그림으로 아름다움을 표현하는 일이에요.'},{job:'미술교사·예술강사',reason:'예술을 가르치고 영감을 나눠요.'},{job:'콘텐츠 크리에이터',reason:'창의적 콘텐츠로 사람들과 소통해요.'},{job:'공예가·제품 디자이너',reason:'아름답고 실용적인 것을 만들어요.'}],gender:'F',nation:'kor',name:'신사임당', links:{wiki:'https://ko.wikipedia.org/wiki/신사임당',yt:'https://www.youtube.com/results?search_query=신사임당+역사'},          icon:'🖌️', era:'조선 (1504~1551)',
+   R:30,I:50,A:85,S:50,E:25,C:60,
+   tags:['그림','미술','서예','자연','글쓰기','교육'],
+   info:'조선 중기의 예술가이자 문인으로 다양한 예술 분야에서 뛰어난 작품을 남겼어요.',
+   achievements:'초충도 등 시·그림·자수·서예 다방면의 작품, 자녀 교육.',
+   lessons:'자신의 재능을 꾸준히 갈고닦는 자세, 한 분야에서 전문성을 쌓는 끈기.',
+   mbti:'ISFJ', keywords:['예술성','성실함','다재다능','교육'],
+   qna:{childhood:'어릴 때부터 그림과 글씨에 재능을 보여 부모님이 학문을 가르쳤어요.',
+        quote:'정성을 다한 예술 작품 자체가 그가 남긴 메시지예요.',
+        modernJob:'오늘날이라면 \'일러스트레이터·화가\' 혹은 교육 콘텐츠를 만드는 \'교육 전문가\'와 비슷할 거예요.'}},
+
+  {id:'jangyeongsil',careers:[{job:'기계공학자·로봇공학자',reason:'기계와 장치를 설계하고 개발해요.'},{job:'발명가·특허 전문가',reason:'새로운 것을 발명하고 기술을 보호해요.'},{job:'제품 디자이너',reason:'사람들에게 필요한 제품을 설계해요.'},{job:'항공우주공학자',reason:'미래의 탐사 기술을 개발해요.'}],gender:'M',nation:'kor',name:'장영실', links:{wiki:'https://ko.wikipedia.org/wiki/장영실',yt:'https://www.youtube.com/results?search_query=장영실+발명가+역사'},           icon:'⚙️', era:'조선 세종 시대',
+   R:85,I:80,A:40,S:20,E:30,C:50,
+   tags:['발명','과학','기계','공학','수학','만들기','코딩'],
+   info:'조선 전기 과학자로 낮은 신분을 딛고 뛰어난 발명품을 남겼어요.',
+   achievements:'자격루(물시계), 측우기, 혼천의 등 당시 세계 최고 수준의 과학 기구 발명.',
+   lessons:'신분의 한계를 넘어선 끈기, 끊임없이 연구하고 도전하는 자세.',
+   mbti:'INTP', keywords:['발명','탐구','끈기','도전'],
+   qna:{childhood:'낮은 신분이라 정식 교육이 어려웠지만 손재주와 기계 관심으로 실력을 인정받았어요.',
+        quote:'\'신분에 좌절하지 않고 묵묵히 연구한 태도\' 자체가 그가 남긴 메시지예요.',
+        modernJob:'오늘날이라면 \'엔지니어\' 혹은 \'발명가·R&D 연구원\'과 비슷할 거예요.'}},
+
+  {id:'yugwansun',    careers:[{job:'인권활동가·NGO 활동가',reason:'세상을 더 공평하게 만들기 위해 일해요.'},{job:'사회복지사',reason:'어려운 사람들을 돕고 지원해요.'},{job:'정치인·사회운동가',reason:'사회 변화를 위해 직접 행동해요.'},{job:'역사·사회 교사',reason:'역사와 정의를 다음 세대에게 가르쳐요.'}],
+   gender:'F', nation:'kor', name:'유관순', links:{wiki:'https://ko.wikipedia.org/wiki/유관순',yt:'https://www.youtube.com/results?search_query=유관순+역사'},            icon:'🇰🇷', era:'1902~1920',
+   R:40,I:30,A:30,S:70,E:80,C:30,
+   tags:['역사','사회','정치','봉사','리더십'],
+   info:'일제강점기 독립운동가로 어린 나이에 만세운동을 주도했어요.',
+   achievements:'3.1운동 참여, 아우내 장터 만세운동 주도.',
+   lessons:'신념을 위해 행동하는 용기, 어린 나이에도 포기하지 않는 결단력.',
+   mbti:'ENFP', keywords:['용기','신념','행동력','애국심'],
+   qna:{childhood:'이화학당에서 공부하던 평범한 학생이었지만 적극적이고 활발한 성격으로 친구들을 이끌었어요.',
+        quote:'"내 손가락이 잘려도 나라 사랑하는 마음은 변하지 않는다"는 의지를 보였어요.',
+        modernJob:'오늘날이라면 \'시민운동가\' 혹은 사회 문제에 목소리를 내는 \'활동가\'와 비슷할 거예요.'}},
+
+  {id:'jeongyakyong',careers:[{job:'행정공무원·정책연구원',reason:'사회 제도를 분석하고 개선해요.'},{job:'사회복지 정책가',reason:'약자를 위한 정책을 만들어요.'},{job:'토목·건설 엔지니어',reason:'교량·건물 등 기반시설을 설계해요.'},{job:'법학자·법조인',reason:'정의로운 법과 제도를 연구해요.'}],gender:'M',nation:'kor',name:'정약용', links:{wiki:'https://ko.wikipedia.org/wiki/정약용',yt:'https://www.youtube.com/results?search_query=정약용+실학자+역사'},           icon:'📚', era:'조선 후기 (1762~1836)',
+   R:40,I:85,A:55,S:45,E:50,C:65,
+   tags:['독서','역사','과학','수학','글쓰기','사회','철학'],
+   info:'조선 후기 실학자로 다양한 분야의 학문을 연구하고 실용적인 개혁을 추구했어요.',
+   achievements:'목민심서·경세유표 저술, 거중기 설계, 수원화성 건설 참여.',
+   lessons:'폭넓은 학문 탐구, 백성의 삶을 실질적으로 개선하려는 실천적 자세.',
+   mbti:'INTJ', keywords:['실학','연구','실천','개혁'],
+   qna:{childhood:'어릴 때부터 호기심이 많아 천문·수학·의학 등 다양한 분야를 스스로 공부했어요.',
+        quote:'"백성에게 도움이 되지 않는 학문은 학문이 아니다."',
+        modernJob:'오늘날이라면 \'정책연구원\' 혹은 여러 분야를 넘나드는 \'융합 연구자\'와 비슷할 거예요.'}},
+
+  {id:'kimgu',    careers:[{job:'외교관·국제관계 전문가',reason:'나라 간 협력을 조율하는 일이에요.'},{job:'정치인·정책가',reason:'더 나은 사회를 위한 결정을 해요.'},{job:'평화연구원·역사학자',reason:'평화와 역사를 연구하고 알려요.'},{job:'시민교육 활동가',reason:'민주주의와 시민의식을 가르쳐요.'}],
+   gender:'M',     nation:'kor', name:'김구', links:{wiki:'https://ko.wikipedia.org/wiki/김구',yt:'https://www.youtube.com/results?search_query=김구+독립운동+역사'},              icon:'🕊️', era:'1876~1949',
+   R:30,I:40,A:20,S:70,E:80,C:60,
+   tags:['역사','정치','리더십','봉사','사회'],
+   info:'대한민국 임시정부 주석으로 독립운동을 이끈 지도자예요.',
+   achievements:'임시정부 주석, 한인애국단 조직, 독립운동 지도.',
+   lessons:'끝까지 신념을 지키는 자세, 공동체와 나라를 위해 헌신하는 마음.',
+   mbti:'ESTJ', keywords:['신념','헌신','지도력','독립정신'],
+   qna:{childhood:'가난한 집안이었지만 글공부에 대한 열망이 강해 여러 스승을 찾아다니며 배웠어요.',
+        quote:'"나의 소원은 우리나라가 세계에서 가장 아름다운 나라가 되는 것이다."',
+        modernJob:'오늘날이라면 \'시민단체 대표\' 혹은 국가 정책을 책임지는 \'정치 지도자\'와 비슷할 거예요.'}},
+
+  {id:'heojun',    careers:[{job:'의사·한의사',reason:'사람의 몸을 치료하고 건강을 지켜요.'},{job:'약사·약학 연구원',reason:'치료약을 연구하고 개발해요.'},{job:'공중보건 전문가',reason:'지역사회 건강을 연구하고 관리해요.'},{job:'의학 저술가·의료 작가',reason:'의학 정보를 쉽게 글로 풀어요.'}],
+   gender:'M',    nation:'kor', name:'허준', links:{wiki:'https://ko.wikipedia.org/wiki/허준',yt:'https://www.youtube.com/results?search_query=허준+동의보감+역사'},              icon:'🌿', era:'조선 (1539~1615)',
+   R:30,I:70,A:30,S:80,E:30,C:60,
+   tags:['의료','과학','독서','봉사','생물'],
+   info:'동의보감을 편찬해 모든 사람이 활용할 수 있는 의학 지식을 정리했어요.',
+   achievements:'동의보감 편찬, 신분 무관하게 백성 치료.',
+   lessons:'끈기 있는 연구와 기록, 모든 사람을 돌보려는 따뜻한 마음.',
+   mbti:'ISFJ', keywords:['헌신','연구','배려','끈기'],
+   qna:{childhood:'신분이 낮아 어려움이 많았지만 끊임없이 의학을 공부하며 실력을 쌓았어요.',
+        quote:'동의보감에 담긴 "누구나 건강을 돌볼 수 있어야 한다"는 정신이 그의 메시지예요.',
+        modernJob:'오늘날이라면 \'의사\' 혹은 의학 정보를 정리하는 \'의학 저술가\'와 비슷할 거예요.'}},
+
+  {id:'ahnjunggeun',careers:[{job:'외교관·국제법 전문가',reason:'국제 관계와 정의를 실현해요.'},{job:'군인·안보 전문가',reason:'국가의 안전을 지키는 일이에요.'},{job:'인권 변호사',reason:'정의를 위해 법의 힘을 사용해요.'},{job:'역사·사회 교사',reason:'역사의 의미를 다음 세대에 전해요.'}],gender:'M',nation:'kor',name:'안중근', links:{wiki:'https://ko.wikipedia.org/wiki/안중근',yt:'https://www.youtube.com/results?search_query=안중근+역사'},            icon:'✍️', era:'1879~1910',
+   R:65,I:35,A:20,S:40,E:75,C:60,
+   tags:['역사','운동','사회','정치','리더십','스포츠'],
+   info:'일제강점기 독립운동가로 신념과 행동으로 독립 의지를 세계에 알렸어요.',
+   achievements:'하얼빈 의거, 동양평화론 저술.',
+   lessons:'옳다고 믿는 것을 행동으로 옮기는 결단력, 신념을 끝까지 지키는 용기.',
+   mbti:'ISTP', keywords:['결단력','신념','용기','평화'],
+   qna:{childhood:'어릴 때부터 사냥과 무예에 능숙했고 정의롭지 못한 일을 보면 참지 못했어요.',
+        quote:'"위국헌신 군인본분(나라를 위해 몸을 바치는 것은 군인의 본분이다)."',
+        modernJob:'오늘날이라면 국가 안보를 다루는 \'군인·경찰\' 혹은 사회 정의를 위한 \'인권운동가\'와 비슷할 거예요.'}},
+
+  /* ── 세계 인물 ── */
+  {id:'helenkeller',careers:[{job:'특수교육 교사',reason:'장애 학생들을 가르치고 도와요.'},{job:'사회복지사·상담사',reason:'어려운 상황의 사람들을 지원해요.'},{job:'작가·강연가',reason:'글과 말로 사람들에게 희망을 전해요.'},{job:'인권활동가',reason:'모든 사람의 권리를 위해 싸워요.'}],gender:'F',nation:'world',name:'헬렌 켈러', links:{wiki:'https://ko.wikipedia.org/wiki/헬렌_켈러',yt:'https://www.youtube.com/results?search_query=헬렌켈러+인물+소개'},       icon:'🌟', era:'미국 (1880~1968)',
+   R:20,I:40,A:40,S:80,E:70,C:50,
+   tags:['독서','글쓰기','봉사','교육','사회'],
+   info:'시각·청각 장애를 극복한 작가이자 교육 운동가예요.',
+   achievements:'장애 극복 후 대학 졸업, 장애인 교육·인권 운동.',
+   lessons:'어떤 어려움도 포기하지 않는 끈기, 경험을 바탕으로 다른 사람을 돕는 삶.',
+   mbti:'ENFJ', keywords:['극복','끈기','희망','봉사'],
+   qna:{childhood:'병으로 시력과 청력을 잃었지만 설리번 선생님을 만나 손으로 글자를 배웠어요.',
+        quote:'"혼자서는 너무 적은 일을 할 수 있지만, 함께라면 너무 많은 일을 할 수 있다."',
+        modernJob:'오늘날이라면 \'사회복지사\' 혹은 희망을 전하는 \'작가·특수교육 전문가\'와 비슷할 거예요.'}},
+
+  {id:'davinci',    careers:[{job:'UX·제품 디자이너',reason:'기능과 아름다움을 동시에 설계해요.'},{job:'발명가·R&D 연구원',reason:'새로운 기술과 아이디어를 탐구해요.'},{job:'건축가',reason:'공간을 아름답고 기능적으로 설계해요.'},{job:'애니메이터·특수효과 전문가',reason:'예술과 기술로 새로운 세계를 창조해요.'}],
+   gender:'M',   nation:'world',name:'레오나르도 다빈치', links:{wiki:'https://ko.wikipedia.org/wiki/레오나르도_다빈치',yt:'https://www.youtube.com/results?search_query=레오나르도+다빈치+역사'}, icon:'🎨', era:'이탈리아 (1452~1519)',
+   R:60,I:85,A:90,S:30,E:40,C:40,
+   tags:['그림','미술','과학','발명','음악','만들기','코딩','수학','건축'],
+   info:'르네상스 시대의 예술가이자 과학자·발명가예요.',
+   achievements:'모나리자·최후의 만찬, 해부학·기계 설계 연구.',
+   lessons:'끊임없는 호기심, 여러 분야 지식을 연결하는 융합적 사고.',
+   mbti:'INTP', keywords:['호기심','융합','관찰력','창의성'],
+   qna:{childhood:'어릴 때부터 새와 동물의 움직임을 따라 그리며 자연을 관찰하는 것을 좋아했어요.',
+        quote:'"단순함이야말로 최고의 정교함이다."',
+        modernJob:'오늘날이라면 \'제품 디자이너\' 혹은 \'융합과학자·비주얼 아티스트\'와 비슷할 거예요.'}},
+
+  {id:'curie',    careers:[{job:'화학자·물리학자',reason:'물질과 에너지의 비밀을 연구해요.'},{job:'의학 연구원·방사선 전문의',reason:'방사선으로 질병을 연구하고 치료해요.'},{job:'과학 교육자·과학관 큐레이터',reason:'과학을 알기 쉽게 가르치고 전달해요.'},{job:'환경과학자',reason:'환경을 연구하고 보호하는 일이에요.'}],
+   gender:'F',     nation:'world',name:'마리 퀴리', links:{wiki:'https://ko.wikipedia.org/wiki/마리_퀴리',yt:'https://www.youtube.com/results?search_query=마리퀴리+과학자+인물'},         icon:'⚗️', era:'폴란드~프랑스 (1867~1934)',
+   R:50,I:90,A:20,S:30,E:40,C:70,
+   tags:['과학','화학','실험','수학','연구','물리'],
+   info:'물리학자이자 화학자로 여성 최초로 노벨상을 두 번 수상했어요.',
+   achievements:'라듐·폴로늄 발견, 방사능 연구.',
+   lessons:'끝없는 실험과 인내, 어려운 환경에서도 자신의 길을 개척하는 의지.',
+   mbti:'INTJ', keywords:['연구','인내','독립심','개척'],
+   qna:{childhood:'여성이라는 이유로 대학 진학이 어려워 프랑스로 유학을 떠나 꿈을 이뤘어요.',
+        quote:'"인생에서 두려워할 것은 없다. 다만 이해해야 할 것이 있을 뿐이다."',
+        modernJob:'오늘날이라면 \'화학자·물리학자\' 혹은 의료기기를 개발하는 \'연구원·교수\'와 비슷할 거예요.'}},
+
+  {id:'jobs',    careers:[{job:'스타트업 창업가·CEO',reason:'새로운 아이디어로 회사를 만들고 이끌어요.'},{job:'IT 제품 기획자',reason:'쓰기 쉬운 기술 제품을 기획해요.'},{job:'UX 디자이너',reason:'사람들의 경험을 설계하는 일이에요.'},{job:'마케터·브랜드 전략가',reason:'제품의 가치를 사람들에게 전달해요.'}],
+   gender:'M',      nation:'world',name:'스티브 잡스', links:{wiki:'https://ko.wikipedia.org/wiki/스티브_잡스',yt:'https://www.youtube.com/results?search_query=스티브잡스+애플+인물'},       icon:'📱', era:'미국 (1955~2011)',
+   R:40,I:60,A:75,S:30,E:85,C:20,
+   tags:['코딩','디자인','기술','음악','발명','창업','경영','기획'],
+   info:'애플 공동 창업자로 혁신적인 제품으로 삶의 방식을 바꿨어요.',
+   achievements:'아이폰·맥 등 혁신 제품 개발, 디자인과 기술의 결합.',
+   lessons:'완벽을 추구하는 자세, 기존 방식에 머물지 않는 도전정신.',
+   mbti:'ENTJ', keywords:['혁신','도전','완벽주의','디자인'],
+   qna:{childhood:'차고에서 친구와 함께 컴퓨터를 만들기 시작했어요.',
+        quote:'"Stay hungry, stay foolish."',
+        modernJob:'오늘날이라면 \'IT 스타트업 창업가\' 혹은 \'프로덕트 디자이너·테크 기업 CEO\'와 비슷할 거예요.'}},
+
+  {id:'gandhi',    careers:[{job:'변호사·인권 법조인',reason:'법으로 정의를 실현하는 일이에요.'},{job:'평화활동가·NGO 활동가',reason:'비폭력으로 세상을 바꿔요.'},{job:'정치인·사회운동가',reason:'사회 변화를 이끄는 일이에요.'},{job:'철학·종교 연구자',reason:'인간의 삶과 가치를 탐구해요.'}],
+   gender:'M',    nation:'world',name:'마하트마 간디', links:{wiki:'https://ko.wikipedia.org/wiki/마하트마_간디',yt:'https://www.youtube.com/results?search_query=마하트마+간디+역사'},     icon:'🕯️', era:'인도 (1869~1948)',
+   R:20,I:40,A:30,S:85,E:75,C:60,
+   tags:['역사','사회','봉사','정치','철학','독서'],
+   info:'비폭력 저항 운동으로 인도 독립을 이끈 정치가예요.',
+   achievements:'비폭력·평화적 방법으로 인도 독립.',
+   lessons:'비폭력과 평화의 힘, 어떤 상황에서도 신념을 지키는 자세.',
+   mbti:'INFJ', keywords:['비폭력','신념','평화','인내'],
+   qna:{childhood:'어릴 때는 부끄러움이 많고 조용한 성격이었지만 옳고 그름에 대한 생각은 분명했어요.',
+        quote:'"당신이 세상에서 보고 싶은 변화가 있다면, 당신 자신이 그 변화가 되어라."',
+        modernJob:'오늘날이라면 \'시민운동가\' 혹은 갈등을 조정하는 \'협상가·인권활동가\'와 비슷할 거예요.'}},
+
+  {id:'mandela',    careers:[{job:'변호사·인권 활동가',reason:'억압받는 사람들의 권리를 지켜요.'},{job:'정치인·외교관',reason:'국가와 사회를 위해 협력하고 결정해요.'},{job:'평화중재자·국제기구 활동가',reason:'갈등을 해결하고 평화를 이끌어요.'},{job:'사회 교육자',reason:'정의와 화해의 가치를 가르쳐요.'}],
+   gender:'M',   nation:'world',name:'넬슨 만델라', links:{wiki:'https://ko.wikipedia.org/wiki/넬슨_만델라',yt:'https://www.youtube.com/results?search_query=넬슨+만델라+역사'},       icon:'🤝', era:'남아프리카공화국 (1918~2013)',
+   R:20,I:40,A:30,S:80,E:85,C:55,
+   tags:['역사','사회','정치','봉사','리더십','스포츠'],
+   info:'27년 수감 후 대통령이 되어 인종차별 철폐와 화합을 이끈 지도자예요.',
+   achievements:'인종차별 철폐, 화해와 통합의 리더십.',
+   lessons:'용서와 포용의 리더십, 오랜 시간이 걸려도 포기하지 않는 신념.',
+   mbti:'ENFJ', keywords:['포용','화합','신념','리더십'],
+   qna:{childhood:'부족 마을에서 자라며 공동체와 어른에 대한 존중을 배웠고 이후 법을 공부했어요.',
+        quote:'"교육은 세상을 바꿀 수 있는 가장 강력한 무기다."',
+        modernJob:'오늘날이라면 \'정치 지도자\' 혹은 갈등 지역의 \'평화 중재자\'와 비슷할 거예요.'}},
+
+  {id:'lincoln',    careers:[{job:'변호사·법조인',reason:'법으로 사람들의 권리를 지켜요.'},{job:'정치인·국회의원',reason:'법을 만들고 사회 문제를 해결해요.'},{job:'행정가·정책 기획자',reason:'조직과 나라를 효율적으로 운영해요.'},{job:'연설가·스피커',reason:'말로 사람들의 마음을 움직여요.'}],
+   gender:'M',   nation:'world',name:'에이브러햄 링컨', links:{wiki:'https://ko.wikipedia.org/wiki/에이브러햄_링컨',yt:'https://www.youtube.com/results?search_query=에이브러햄+링컨+역사'},   icon:'🎩', era:'미국 (1809~1865)',
+   R:25,I:55,A:30,S:70,E:80,C:70,
+   tags:['역사','정치','글쓰기','리더십','독서','법','사회'],
+   info:'미국 16대 대통령으로 노예제 폐지와 남북전쟁 통합을 이끌었어요.',
+   achievements:'노예해방선언, 남북전쟁 중 미국 통합.',
+   lessons:'어려운 상황에서도 원칙을 지키는 정직함, 스스로 공부하며 성장하는 자세.',
+   mbti:'INFJ', keywords:['정직','원칙','통합','자기계발'],
+   qna:{childhood:'가난한 농가에서 태어나 정규 교육 없이 책을 빌려 읽으며 스스로 공부했어요.',
+        quote:'"내가 가진 가장 큰 재산은 한 번도 포기하지 않았다는 것이다."',
+        modernJob:'오늘날이라면 \'변호사\' 혹은 사회 통합을 위해 일하는 \'정치인·공직자\'와 비슷할 거예요.'}},
+
+  {id:'disney',    careers:[{job:'애니메이터·영화감독',reason:'그림과 영화로 이야기를 만들어요.'},{job:'콘텐츠 크리에이터',reason:'꿈과 즐거움을 주는 콘텐츠를 만들어요.'},{job:'게임·테마파크 기획자',reason:'사람들이 즐길 세계를 만드는 일이에요.'},{job:'작가·스토리텔러',reason:'기억에 남는 이야기를 만들어요.'}],
+   gender:'M',    nation:'world',name:'월트 디즈니', links:{wiki:'https://ko.wikipedia.org/wiki/월트_디즈니',yt:'https://www.youtube.com/results?search_query=월트디즈니+인물+소개'},       icon:'🏰', era:'미국 (1901~1966)',
+   R:30,I:50,A:85,S:40,E:75,C:30,
+   tags:['그림','미술','애니메이션','영상','음악','만들기','기획','창업'],
+   info:'애니메이터이자 기업가로 디즈니랜드를 만들고 애니메이션 산업을 개척했어요.',
+   achievements:'미키마우스 등 캐릭터 창조, 애니메이션 산업 개척, 디즈니랜드 설립.',
+   lessons:'상상한 것을 현실로 만드는 끈기, 실패를 두려워하지 않는 도전정신.',
+   mbti:'ENFP', keywords:['상상력','도전','창의성','끈기'],
+   qna:{childhood:'농장에서 자라며 동물을 좋아했고 신문배달을 하면서도 틈틈이 그림을 그렸어요.',
+        quote:'"꿈을 꿀 수 있다면, 그것을 이룰 수도 있다."',
+        modernJob:'오늘날이라면 \'콘텐츠 제작자\' 혹은 \'엔터테인먼트 기획자·미디어 기업 CEO\'와 비슷할 거예요.'}},
+
+  {id:'oprah',    careers:[{job:'방송인·MC·진행자',reason:'사람들과 소통하고 이야기를 나눠요.'},{job:'콘텐츠 크리에이터·유튜버',reason:'자신의 이야기로 영감을 주는 일이에요.'},{job:'사회복지사·심리상담사',reason:'사람들의 마음을 치유하고 도와요.'},{job:'출판인·작가',reason:'글과 책으로 가치 있는 이야기를 전해요.'}],
+   gender:'F',     nation:'world',name:'오프라 윈프리', links:{wiki:'https://ko.wikipedia.org/wiki/오프라_윈프리',yt:'https://www.youtube.com/results?search_query=오프라윈프리+인물+소개'},     icon:'🎤', era:'미국 (1954~)',
+   R:20,I:40,A:60,S:85,E:75,C:30,
+   tags:['독서','글쓰기','방송','영상','봉사','말하기','경영','기획'],
+   info:'방송인이자 사업가로 어려운 환경을 극복하고 영향력 있는 미디어 기업가가 됐어요.',
+   achievements:'토크쇼 성공, 미디어 기업 운영, 사회적 영향력.',
+   lessons:'역경을 극복하는 힘, 다른 사람의 이야기에 공감하고 소통하는 능력.',
+   mbti:'ENFJ', keywords:['공감','소통','극복','영향력'],
+   qna:{childhood:'어려운 가정 환경에서 자랐지만 책 읽기와 말하기를 좋아해 발표를 즐겼어요.',
+        quote:'"당신의 인생에서 가장 큰 모험은 당신이 꿈꾸던 인생을 사는 것이다."',
+        modernJob:'오늘날이라면 \'방송인·유튜버\' 혹은 \'미디어 기업가\'와 비슷할 거예요.'}},
+
+  /* ── 3학년 전용 추가 인물 ── */
+  {id:'nightingale', careers:[{job:'간호사·간호관리자',reason:'환자를 돌보고 병원 시스템을 개선해요.'},{job:'공중보건 전문가',reason:'사회 전체의 건강 환경을 연구해요.'},{job:'의료행정가',reason:'병원과 의료 기관을 효율적으로 운영해요.'},{job:'보건교사·교육자',reason:'건강 지식을 가르치는 일이에요.'}],
+   gender:'F', nation:'world', name:'플로렌스 나이팅게일', links:{wiki:'https://ko.wikipedia.org/wiki/플로렌스_나이팅게일',yt:'https://www.youtube.com/results?search_query=나이팅게일+간호사+역사'},
+   icon:'🏥', era:'영국 (1820~1910)',
+   R:30,I:70,A:30,S:90,E:60,C:80,
+   tags:['의료','봉사','과학','통계','교육','사회'],
+   info:'근대 간호학의 창시자로 전쟁터에서 위생 개혁을 통해 수천 명의 생명을 구했어요.',
+   achievements:'크림 전쟁 야전병원 위생 개혁, 최초 통계 시각화 활용, 간호학교 설립.',
+   lessons:'데이터와 통계로 문제를 해결하는 과학적 자세, 열악한 환경에서도 포기하지 않는 헌신.',
+   mbti:'INTJ', keywords:['헌신','과학적사고','개혁','봉사'],
+   qna:{childhood:'귀족 집안이었지만 병든 이웃을 돌보는 일에 보람을 느끼며 간호사의 꿈을 키웠어요.',
+        quote:'"내가 원하는 것은 가능한 한 많은 사람들을 돕는 것이다."',
+        modernJob:'오늘날이라면 \'수간호사·병원장\' 혹은 \'공중보건 연구원\'과 비슷할 거예요.'}},
+
+  {id:'newton', careers:[{job:'물리학자·수학자',reason:'자연의 근본 법칙을 탐구하는 일이에요.'},{job:'기계·항공우주공학자',reason:'물리 원리로 기계를 설계해요.'},{job:'반도체·전자공학 연구원',reason:'작은 세계에서 거대한 기술을 만들어요.'},{job:'데이터 과학자·AI 연구원',reason:'수학과 알고리즘으로 문제를 해결해요.'}],
+   gender:'M', nation:'world', name:'아이작 뉴턴', links:{wiki:'https://ko.wikipedia.org/wiki/아이작_뉴턴',yt:'https://www.youtube.com/results?search_query=아이작+뉴턴+과학자+역사'},
+   icon:'🍎', era:'영국 (1643~1727)',
+   R:50,I:95,A:30,S:20,E:40,C:70,
+   tags:['과학','수학','물리','발명','연구','코딩','기계'],
+   info:'만유인력의 법칙을 발견하고 미적분학을 발명한 근대 과학의 아버지예요.',
+   achievements:'만유인력·운동 법칙 발견, 미적분 발명, 광학 연구.',
+   lessons:'혼자 조용히 연구하는 집중력, 눈에 보이지 않는 것도 수학으로 증명하는 사고.',
+   mbti:'INTP', keywords:['탐구','집중','논리','발견'],
+   qna:{childhood:'조용하고 내성적인 아이였지만 기계 모형 만들기와 수학에 남다른 재능을 보였어요.',
+        quote:'"내가 더 멀리 볼 수 있었던 것은 거인들의 어깨 위에 서 있었기 때문이다."',
+        modernJob:'오늘날이라면 \'이론 물리학자\' 혹은 \'AI·수학 연구원\'과 비슷할 거예요.'}},
+
+  {id:'beethoven', careers:[{job:'작곡가·음악감독',reason:'새로운 음악을 만들고 지휘하는 일이에요.'},{job:'음악교사·교수',reason:'음악을 가르치고 다음 세대를 키워요.'},{job:'음악치료사',reason:'음악으로 사람들의 마음을 치유해요.'},{job:'사운드 디자이너·음향감독',reason:'영상과 공간에 소리를 입히는 일이에요.'}],
+   gender:'M', nation:'world', name:'루트비히 판 베토벤', links:{wiki:'https://ko.wikipedia.org/wiki/루트비히_판_베토벤',yt:'https://www.youtube.com/results?search_query=베토벤+음악가+역사'},
+   icon:'🎼', era:'독일 (1770~1827)',
+   R:20,I:50,A:95,S:30,E:60,C:25,
+   tags:['음악','예술','클래식','작곡','피아노','감성'],
+   info:'청각을 잃으면서도 인류 역사상 가장 위대한 음악을 만들어낸 작곡가예요.',
+   achievements:'교향곡 9번(합창) 등 9개 교향곡, 소나타 32개 등 수백 곡 작곡.',
+   lessons:'가장 큰 한계를 가졌을 때 가장 위대한 작품을 만드는 불굴의 의지.',
+   mbti:'INFP', keywords:['열정','극복','창조','감성'],
+   qna:{childhood:'아버지에게 혹독한 음악 훈련을 받았지만 음악에 타고난 재능을 보여 일찍부터 주목받았어요.',
+        quote:'"음악은 인류의 공통 언어다."',
+        modernJob:'오늘날이라면 \'작곡가·음악 프로듀서\' 혹은 \'음악감독\'과 비슷할 거예요.'}},
+
+  {id:'jeongjooyoung', careers:[{job:'기업인·CEO',reason:'조직을 이끌고 큰 사업을 성공시켜요.'},{job:'건설·토목공학자',reason:'거대한 구조물을 설계하고 만들어요.'},{job:'기계·제조공학자',reason:'제품을 설계하고 생산 시스템을 만들어요.'},{job:'물류·공급망 전문가',reason:'자원과 제품의 흐름을 효율적으로 관리해요.'}],
+   gender:'M', nation:'kor', name:'정주영', links:{wiki:'https://ko.wikipedia.org/wiki/정주영',yt:'https://www.youtube.com/results?search_query=정주영+현대+기업인'},
+   icon:'🏗️', era:'한국 (1915~2001)',
+   R:80,I:55,A:30,S:40,E:90,C:60,
+   tags:['경영','건설','기계','도전','리더십','창업','기술'],
+   info:'현대그룹 창업주로 맨손으로 세계적인 기업을 일으킨 도전의 아이콘이에요.',
+   achievements:'현대건설·현대자동차·현대중공업 설립, 경부고속도로·울산조선소 건설.',
+   lessons:'불가능해 보이는 일도 "해봤어?" 정신으로 도전하는 자세, 실패를 두려워하지 않는 추진력.',
+   mbti:'ESTJ', keywords:['도전','추진력','창업','불굴'],
+   qna:{childhood:'가난한 농부 집안에서 태어나 소를 팔아 상경한 뒤 밑바닥부터 일을 배웠어요.',
+        quote:'"이봐, 해봤어?"',
+        modernJob:'오늘날이라면 \'스타트업 창업가\' 혹은 거대 프로젝트를 이끄는 \'대기업 CEO\'와 비슷할 거예요.'}},
+
+  /* ── 추가 인물 (한국사 여) ── */
+  {id:'seondeok', careers:[{job:'정치지도자·외교관',reason:'국가를 이끌고 외교적 판단을 내려요.'},{job:'건축·토목공학자',reason:'중요한 구조물을 설계하고 건설해요.'},{job:'천문학자·우주과학자',reason:'하늘과 별을 탐구하고 예측해요.'},{job:'교육행정가',reason:'교육 제도를 기획하고 운영해요.'}],
+   gender:'F', nation:'kor', name:'선덕여왕', links:{wiki:'https://ko.wikipedia.org/wiki/선덕여왕',yt:'https://www.youtube.com/results?search_query=선덕여왕+신라'},
+   icon:'👑', era:'신라 (606~647)',
+   R:50,I:70,A:45,S:60,E:85,C:55,
+   tags:['리더십','천문','건축','교육','선구자'],
+   info:'신라 최초의 여왕으로 첨성대를 세우고 황룡사 9층 목탑을 건립해 학문과 문화를 꽃피웠어요.',
+   achievements:'동아시아 최고(最古) 천문대 첨성대 건립, 당나라 유학생 파견, 분황사 창건.',
+   lessons:'성별과 편견을 넘어 지혜와 결단으로 나라를 이끌다.',
+   mbti:'ENTJ', keywords:['지혜','리더십','개척','문화'],
+   qna:{childhood:'화백회의 반대를 극복하고 골품제 사회에서 최초 여왕으로 즉위해 실력을 증명했어요.',
+        quote:'"덕으로 다스리면 백성이 따른다."',
+        modernJob:'오늘날이라면 \'국가 교육부 장관\' 혹은 \'우주항공청장\'과 비슷할 거예요.'}},
+
+  {id:'kimmanduk', careers:[{job:'기업가·CEO',reason:'사업을 기획하고 조직을 이끌어요.'},{job:'사회복지사·NGO 활동가',reason:'어려운 이웃을 돕고 사회 문제를 해결해요.'},{job:'무역·유통 전문가',reason:'물자를 효율적으로 연결해 경제를 움직여요.'},{job:'경영 컨설턴트',reason:'조직의 문제를 분석하고 해결책을 제시해요.'}],
+   gender:'F', nation:'kor', name:'김만덕', links:{wiki:'https://ko.wikipedia.org/wiki/김만덕',yt:'https://www.youtube.com/results?search_query=김만덕+제주+상인'},
+   icon:'🌺', era:'조선 (1739~1812)',
+   R:40,I:55,A:35,S:80,E:75,C:70,
+   tags:['나눔','경영','사회공헌','제주','자수성가'],
+   info:'제주 출신 여성 상인으로 거상이 된 뒤 전 재산을 팔아 제주 흉년 백성 수천 명을 살린 나눔의 아이콘이에요.',
+   achievements:'육지 쌀 500여 석 구입해 제주 굶주린 백성 구제, 정조 임금에게 표창.',
+   lessons:'경제적 성공보다 이웃을 먼저 생각하는 나눔의 리더십.',
+   mbti:'ESFJ', keywords:['나눔','경영','사회공헌','자립'],
+   qna:{childhood:'기생이 됐다가 스스로 노력해 양인 신분을 회복하고 제주 최고 거상으로 성장했어요.',
+        quote:'"내 재물로 내 고향 백성을 살릴 수 있다면 그것으로 충분하다."',
+        modernJob:'오늘날이라면 \'사회적 기업가\' 혹은 \'CSV(공유가치창출) 경영 CEO\'와 비슷할 거예요.'}},
+
+  /* ── 추가 인물 (한국사 남) ── */
+  {id:'yulgok', careers:[{job:'교사·교수',reason:'지식을 가르치고 인재를 키워요.'},{job:'정책연구원·공무원',reason:'사회 문제를 분석하고 정책을 제안해요.'},{job:'철학자·사상가',reason:'인간과 사회에 대한 근본 질문을 탐구해요.'},{job:'교육콘텐츠 개발자',reason:'학습 방법과 교재를 설계해요.'}],
+   gender:'M', nation:'kor', name:'이이(율곡)', links:{wiki:'https://ko.wikipedia.org/wiki/이이',yt:'https://www.youtube.com/results?search_query=율곡이이+성리학'},
+   icon:'📚', era:'조선 (1536~1584)',
+   R:30,I:90,A:40,S:65,E:55,C:50,
+   tags:['교육','철학','정치','학문','개혁'],
+   info:'조선 중기 최고의 성리학자로 교육·국방 개혁론을 펼치며 이상적인 사회를 꿈꾼 사상가예요.',
+   achievements:'격몽요결·동호문답·성학집요 저술, 10만 양병설 주장, 9번 과거 수석 합격(구도장원공).',
+   lessons:'학문과 실천을 겸비한 지행합일의 자세.',
+   mbti:'INTJ', keywords:['학문','개혁','교육','성찰'],
+   qna:{childhood:'어머니 신사임당의 영향으로 어릴 때부터 독서와 학문에 깊이 빠져들었어요.',
+        quote:'"배움에 뜻을 두었으면 반드시 실천해야 한다."',
+        modernJob:'오늘날이라면 \'교육과정 정책 연구원\' 혹은 \'사회철학 교수\'와 비슷할 거예요.'}},
+
+  {id:'choimuseon', careers:[{job:'화학공학자',reason:'화학 반응을 이용해 새로운 물질과 에너지를 만들어요.'},{job:'기계공학자',reason:'새로운 장치와 기계를 설계하고 제작해요.'},{job:'방산·무기체계 연구원',reason:'국방 기술을 개발하고 개선해요.'},{job:'연구개발(R&D) 전문가',reason:'새로운 기술을 탐구하고 실용화해요.'}],
+   gender:'M', nation:'kor', name:'최무선', links:{wiki:'https://ko.wikipedia.org/wiki/최무선',yt:'https://www.youtube.com/results?search_query=최무선+화약+고려'},
+   icon:'🔥', era:'고려 (1325~1395)',
+   R:75,I:85,A:25,S:30,E:60,C:45,
+   tags:['발명','화약','기계','국방','연구'],
+   info:'고려 말 중국에서 화약 제조법을 익혀 독자 개발에 성공하고 화통도감을 세워 왜구를 물리친 과학자예요.',
+   achievements:'고려 최초 화약 국산화, 화통도감 설치, 화포·화전 제조, 진포 해전 승리.',
+   lessons:'포기하지 않는 연구 정신과 나라를 지키려는 실용적 과학.',
+   mbti:'ISTP', keywords:['발명','연구','실용','국방'],
+   qna:{childhood:'중국 상인들을 수년간 설득·관찰해 결국 화약 제조 비법을 알아낸 집요한 탐구자였어요.',
+        quote:'"기술이 있어야 나라를 지킬 수 있다."',
+        modernJob:'오늘날이라면 \'방위산업 연구소 수석 연구원\' 혹은 \'화학공정 엔지니어\'와 비슷할 거예요.'}},
+
+  /* ── 추가 인물 (세계사 여) ── */
+  {id:'ada', careers:[{job:'소프트웨어 개발자·프로그래머',reason:'알고리즘을 설계하고 코드로 구현해요.'},{job:'데이터 과학자',reason:'수학과 통계로 데이터에서 통찰을 찾아요.'},{job:'AI·머신러닝 연구원',reason:'인공지능 시스템을 연구하고 개발해요.'},{job:'수학자·이론 물리학자',reason:'추상적 개념으로 세상의 법칙을 탐구해요.'}],
+   gender:'F', nation:'world', name:'에이다 러브레이스', links:{wiki:'https://ko.wikipedia.org/wiki/에이다_러브레이스',yt:'https://www.youtube.com/results?search_query=에이다+러브레이스+최초+프로그래머'},
+   icon:'💻', era:'영국 (1815~1852)',
+   R:40,I:95,A:50,S:30,E:50,C:65,
+   tags:['컴퓨터','수학','프로그래밍','선구자','창의'],
+   info:'세계 최초의 컴퓨터 프로그래머로 불리는 수학자로, 배비지의 해석기관에 대한 알고리즘을 최초로 작성했어요.',
+   achievements:'해석기관 주석서에 세계 최초 알고리즘 기술, 기계가 수학 이상의 작업을 할 수 있다고 예언.',
+   lessons:'시대를 앞서가는 상상력과 수학적 사고의 힘.',
+   mbti:'INTP', keywords:['수학','프로그래밍','선구자','논리'],
+   qna:{childhood:'시인 바이런의 딸로 태어났지만 어머니의 뜻에 따라 수학·과학 교육을 받으며 재능을 키웠어요.',
+        quote:'"상상력은 모든 발견의 씨앗이다."',
+        modernJob:'오늘날이라면 \'AI 연구소 수석 과학자\' 혹은 \'컴퓨터공학과 교수\'와 비슷할 거예요.'}},
+
+  {id:'teresa', careers:[{job:'사회복지사·NGO 활동가',reason:'소외된 이들 곁에서 실질적인 도움을 줘요.'},{job:'간호사·의료 종사자',reason:'아픈 사람을 돌보고 회복을 도와요.'},{job:'국제개발 협력 전문가',reason:'빈곤·의료 문제를 해결하는 글로벌 프로젝트를 이끌어요.'},{job:'사회운동가·활동가',reason:'불평등한 구조를 바꾸기 위해 목소리를 내요.'}],
+   gender:'F', nation:'world', name:'마더 테레사', links:{wiki:'https://ko.wikipedia.org/wiki/마더_테레사',yt:'https://www.youtube.com/results?search_query=마더테레사+봉사'},
+   icon:'🕊️', era:'알바니아·인도 (1910~1997)',
+   R:35,I:45,A:30,S:95,E:65,C:40,
+   tags:['봉사','의료','사회','인류애','헌신'],
+   info:'인도 콜카타 빈민가에서 평생을 바쳐 가난하고 병든 이들을 돌보며 사랑의 선교회를 설립한 성인이에요.',
+   achievements:'사랑의 선교회 설립(123개국 활동), 노벨 평화상(1979), 전 재산을 극빈자 복지에 사용.',
+   lessons:'작은 사랑의 행동이 세상을 바꾼다.',
+   mbti:'ISFJ', keywords:['봉사','헌신','사랑','인류애'],
+   qna:{childhood:'18세에 아일랜드 수녀회에 입단해 인도로 건너갔고 빈민가 현실에 충격을 받아 독립 봉사를 결심했어요.',
+        quote:'"우리는 위대한 일을 할 수 없어요. 위대한 사랑으로 작은 일을 할 뿐이에요."',
+        modernJob:'오늘날이라면 \'국경없는의사회 활동가\' 혹은 \'국제 구호 NGO 대표\'와 비슷할 거예요.'}},
+
+  {id:'jandark', careers:[{job:'군인·장교',reason:'조직을 이끌고 전략적 판단으로 목표를 달성해요.'},{job:'사회운동가·정치활동가',reason:'불의에 맞서 사회 변화를 이끌어요.'},{job:'외교관·협상가',reason:'국가 이익을 위해 협상하고 조율해요.'},{job:'스포츠·체육 지도자',reason:'체력과 전술로 팀을 이끌어요.'}],
+   gender:'F', nation:'world', name:'잔 다르크', links:{wiki:'https://ko.wikipedia.org/wiki/잔_다르크',yt:'https://www.youtube.com/results?search_query=잔다르크+프랑스+영웅'},
+   icon:'⚔️', era:'프랑스 (1412~1431)',
+   R:70,I:40,A:35,S:60,E:80,C:45,
+   tags:['용기','리더십','국가','신념','불굴'],
+   info:'불과 17세에 프랑스 군대를 이끌어 영국군을 격퇴하고 백년전쟁의 흐름을 바꾼 전쟁의 영웅이에요.',
+   achievements:'오를레앙 포위 해제(1429), 샤를 7세 즉위 도움, 프랑스 독립전쟁 상징.',
+   lessons:'확고한 신념과 두려움을 모르는 용기가 역사를 바꾼다.',
+   mbti:'ENFJ', keywords:['용기','신념','리더십','국가'],
+   qna:{childhood:'농부의 딸로 태어나 하느님의 계시를 받았다고 믿으며 왕을 찾아가 군대 지휘권을 요청했어요.',
+        quote:'"내가 가지 않는다면 누가 가겠는가?"',
+        modernJob:'오늘날이라면 \'군 장교\' 혹은 \'인권운동 단체 대표\'와 비슷할 거예요.'}},
+
+  /* ── 추가 인물 (세계사 남) ── */
+  {id:'edison', careers:[{job:'전자·전기공학자',reason:'전기 시스템과 전자 기기를 설계하고 개발해요.'},{job:'발명가·제품 개발자',reason:'새로운 아이디어를 실제 제품으로 만들어요.'},{job:'기업가·스타트업 창업자',reason:'기술을 사업화해 시장을 개척해요.'},{job:'연구개발(R&D) 엔지니어',reason:'수많은 실험을 통해 혁신적인 해결책을 찾아요.'}],
+   gender:'M', nation:'world', name:'토마스 에디슨', links:{wiki:'https://ko.wikipedia.org/wiki/토머스_에디슨',yt:'https://www.youtube.com/results?search_query=에디슨+발명가'},
+   icon:'💡', era:'미국 (1847~1931)',
+   R:80,I:80,A:35,S:30,E:75,C:60,
+   tags:['발명','전기','전자','창업','끈기'],
+   info:'전구·축음기·영화 등 1,093개의 특허를 가진 발명왕으로 현대 전기문명의 토대를 만들었어요.',
+   achievements:'백열전구 발명(1879), 축음기·활동사진 발명, GE(제너럴일렉트릭) 공동창업.',
+   lessons:'"천재는 1%의 영감과 99%의 노력"— 포기하지 않는 실험 정신.',
+   mbti:'ENTP', keywords:['발명','끈기','전기','창업'],
+   qna:{childhood:'학교에서 "둔하다"는 소리를 들었지만 집에서 혼자 실험하며 타고난 호기심을 키웠어요.',
+        quote:'"나는 실패한 게 아니다. 안 되는 방법 10,000가지를 찾아냈을 뿐이다."',
+        modernJob:'오늘날이라면 \'하드웨어 스타트업 창업가\' 혹은 \'전기전자 수석 엔지니어\'와 비슷할 거예요.'}},
+
+  {id:'einstein', careers:[{job:'물리학자·이론과학자',reason:'자연의 근본 법칙을 수학으로 탐구해요.'},{job:'수학자',reason:'추상적 구조와 패턴을 논리로 증명해요.'},{job:'우주항공 연구원',reason:'우주와 시공간의 비밀을 탐구해요.'},{job:'과학교육자·교수',reason:'어려운 개념을 명쾌하게 가르쳐요.'}],
+   gender:'M', nation:'world', name:'알베르트 아인슈타인', links:{wiki:'https://ko.wikipedia.org/wiki/알베르트_아인슈타인',yt:'https://www.youtube.com/results?search_query=아인슈타인+상대성이론'},
+   icon:'🌌', era:'독일·미국 (1879~1955)',
+   R:30,I:99,A:55,S:50,E:50,C:45,
+   tags:['물리','수학','우주','상상력','이론'],
+   info:'특수·일반 상대성 이론을 발표해 시간·공간·중력에 대한 인류의 인식을 완전히 바꾼 현대물리학의 아버지예요.',
+   achievements:'특수상대성 이론(1905), 일반상대성 이론(1915), 광전효과로 노벨 물리학상(1921).',
+   lessons:'"상상력이 지식보다 중요하다" — 틀을 깨는 창의적 사고.',
+   mbti:'INTP', keywords:['물리','상상력','창의','우주'],
+   qna:{childhood:'9살까지 말이 느렸지만 10살에 수학과 철학에 깊이 빠져들었고 16세에 빛의 속도로 여행하는 상상을 했어요.',
+        quote:'"상상력이 지식보다 중요하다."',
+        modernJob:'오늘날이라면 \'이론물리학 교수\' 혹은 \'양자컴퓨팅 연구소 수석 과학자\'와 비슷할 거예요.'}},
+
+  {id:'pasteur', careers:[{job:'생명과학자·미생물학자',reason:'세균·바이러스 등 생명현상을 연구해요.'},{job:'의약품 연구개발자',reason:'질병을 예방·치료할 물질을 개발해요.'},{job:'화학자',reason:'물질의 성분과 반응을 탐구해요.'},{job:'공중보건 전문가',reason:'집단 건강을 보호하는 정책과 기술을 만들어요.'}],
+   gender:'M', nation:'world', name:'루이 파스퇴르', links:{wiki:'https://ko.wikipedia.org/wiki/루이_파스퇴르',yt:'https://www.youtube.com/results?search_query=파스퇴르+세균학'},
+   icon:'🔬', era:'프랑스 (1822~1895)',
+   R:55,I:95,A:25,S:50,E:55,C:55,
+   tags:['생명과학','의학','화학','백신','연구'],
+   info:'세균설을 증명하고 저온살균법·광견병 백신을 개발해 수백만 명의 생명을 구한 근대 미생물학의 아버지예요.',
+   achievements:'세균설 확립, 저온살균법(파스퇴리제이션) 개발, 광견병·탄저병 백신 개발.',
+   lessons:'끈질긴 실험 반복과 편견에 맞서는 과학적 태도.',
+   mbti:'ISTJ', keywords:['연구','생명과학','백신','집요함'],
+   qna:{childhood:'화가 지망생이었지만 화학에 매료돼 진로를 바꿨고, 결정의 광학 특성 연구로 과학계에 이름을 알렸어요.',
+        quote:'"기회는 준비된 사람에게만 찾아온다."',
+        modernJob:'오늘날이라면 \'바이오벤처 백신 개발 연구소장\' 혹은 \'감염병 역학 전문의\'와 비슷할 거예요.'}}
+];
+
+/* ================================================================
+   3학년 교과계열 → 역사인물 매핑
+================================================================ */
+const FIGURE_GYEOL = {
+  'sejong':        ['언어문학','인문학','교육','수학물리천문지구'],
+  'yisunsin':      ['교통수송','기계','건설','법학행정','산업안전'],
+  'sinsaimdang':   ['미술','응용예술','생활과학'],
+  'jangyeongsil':  ['기계','건설','수학물리천문지구','전기전자컴퓨터','재료'],
+  'yugwansun':     ['사회과학','법학행정','교육'],
+  'jeongyakyong':  ['인문학','사회과학','건설','교육','법학행정','언어문학'],
+  'kimgu':         ['법학행정','사회과학'],
+  'heojun':        ['의료의료예과','간호보건약학','화학생명과학환경','생활과학'],
+  'ahnjunggeun':   ['법학행정','사회과학','무용체육'],
+  'helenkeller':   ['언어문학','교육','사회과학'],
+  'davinci':       ['미술','응용예술','기계','전기전자컴퓨터','수학물리천문지구'],
+  'curie':         ['화학생명과학환경','수학물리천문지구','의료의료예과','화공고분자에너지'],
+  'jobs':          ['전기전자컴퓨터','경영경제','응용예술'],
+  'gandhi':        ['법학행정','사회과학','인문학'],
+  'mandela':       ['법학행정','사회과학','교육'],
+  'lincoln':       ['법학행정','인문학','사회과학','경영경제'],
+  'disney':        ['미술','응용예술','연극영화','음악','경영경제'],
+  'oprah':         ['언어문학','사회과학','연극영화','경영경제'],
+  'nightingale':   ['간호보건약학','의료의료예과','사회과학','교육'],
+  'newton':        ['수학물리천문지구','기계','화학생명과학환경','전기전자컴퓨터','재료'],
+  'beethoven':     ['음악'],
+  'jeongjooyoung': ['경영경제','건설','기계','교통수송','산업안전'],
+  /* 추가 인물 */
+  'seondeok':      ['교육','인문학','사회과학','수학물리천문지구','건설'],
+  'kimmanduk':     ['경영경제','사회과학','생활과학'],
+  'yulgok':        ['교육','인문학','법학행정','사회과학'],
+  'choimuseon':    ['기계','전기전자컴퓨터','화공고분자에너지','재료','산업안전'],
+  'ada':           ['전기전자컴퓨터','수학물리천문지구'],
+  'teresa':        ['간호보건약학','사회과학','교육','의료의료예과'],
+  'jandark':       ['사회과학','법학행정','무용체육'],
+  'edison':        ['전기전자컴퓨터','기계','화공고분자에너지','재료'],
+  'einstein':      ['수학물리천문지구'],
+  'pasteur':       ['화학생명과학환경','의료의료예과','간호보건약학'],
+};
+
+/* ================================================================
+   3학년 교과계열별 직업 추천
+================================================================ */
+const CAREER_BY_GYEOL = {
+  '언어문학':     [{job:'작가·소설가',reason:'이야기를 만들고 글로 표현해요.'},{job:'국어교사·교수',reason:'언어와 문학을 가르쳐요.'},{job:'출판편집자',reason:'좋은 책을 발굴하고 완성해요.'},{job:'번역가·통역사',reason:'다른 언어로 문화를 연결해요.'}],
+  '인문학':       [{job:'역사학자·고고학자',reason:'과거를 탐구하고 의미를 찾아요.'},{job:'철학 연구원',reason:'삶과 사유에 대한 깊은 질문을 탐구해요.'},{job:'문화기획자',reason:'다양한 문화 프로그램을 기획해요.'},{job:'박물관·미술관 큐레이터',reason:'역사와 예술을 보존하고 전달해요.'}],
+  '경영경제':     [{job:'경영컨설턴트',reason:'기업의 문제를 분석하고 해결해요.'},{job:'창업가·스타트업 CEO',reason:'새로운 아이디어로 사업을 만들어요.'},{job:'금융분석가',reason:'경제 데이터를 분석하고 투자를 조언해요.'},{job:'마케터·브랜드 전략가',reason:'제품의 가치를 사람들에게 전달해요.'}],
+  '법학행정':     [{job:'변호사·검사',reason:'법으로 정의를 실현해요.'},{job:'판사',reason:'법에 따라 공정한 판결을 내려요.'},{job:'행정공무원',reason:'국가와 지역사회를 위해 일해요.'},{job:'정책연구원',reason:'더 나은 사회를 위한 정책을 연구해요.'}],
+  '사회과학':     [{job:'사회복지사',reason:'어려운 사람들을 돕는 일이에요.'},{job:'사회학자·연구원',reason:'사회 현상을 연구하고 분석해요.'},{job:'NGO 활동가',reason:'세상을 더 좋게 만들기 위해 일해요.'},{job:'심리상담사',reason:'사람들의 마음을 이해하고 도와요.'}],
+  '교육':         [{job:'교사',reason:'학생들의 성장을 돕는 일이에요.'},{job:'교육과정 개발자',reason:'더 나은 교육 내용을 설계해요.'},{job:'특수교육 교사',reason:'모든 학생이 배울 수 있도록 도와요.'},{job:'교육 정책가',reason:'교육 제도를 더 좋게 만들어요.'}],
+  '농림수산':     [{job:'농업연구원',reason:'더 좋은 작물과 농업 기술을 개발해요.'},{job:'식품공학자',reason:'안전하고 맛있는 식품을 연구해요.'},{job:'수산업 전문가',reason:'바다 자원을 연구하고 관리해요.'},{job:'환경보전 전문가',reason:'자연과 생태계를 보호해요.'}],
+  '화학생명과학환경':[{job:'생명과학자·생물학자',reason:'생명의 비밀을 연구해요.'},{job:'환경과학자',reason:'환경 문제를 연구하고 해결해요.'},{job:'화학연구원',reason:'새로운 물질과 반응을 탐구해요.'},{job:'의약품 연구원',reason:'새로운 약을 개발해요.'}],
+  '생활과학':     [{job:'식품영양사',reason:'건강한 식단을 설계하고 연구해요.'},{job:'소비자연구원',reason:'사람들의 생활을 더 편리하게 연구해요.'},{job:'아동가족복지사',reason:'가족과 아이들을 돕는 일이에요.'},{job:'실내디자이너',reason:'공간을 아름답고 편리하게 꾸며요.'}],
+  '수학물리천문지구':[{job:'수학자·통계학자',reason:'복잡한 문제를 수학으로 해결해요.'},{job:'물리학자',reason:'자연의 근본 원리를 탐구해요.'},{job:'천문학자',reason:'우주의 신비를 연구해요.'},{job:'데이터 과학자',reason:'수학과 통계로 데이터를 분석해요.'}],
+  '의료의료예과':  [{job:'의사',reason:'환자를 진단하고 치료해요.'},{job:'의학연구원',reason:'새로운 치료법을 연구해요.'},{job:'공중보건 전문가',reason:'사회 전체의 건강을 연구해요.'},{job:'의료기기 개발자',reason:'의료 기술을 개선해요.'}],
+  '간호보건약학':  [{job:'간호사',reason:'환자를 돌보고 치료를 보조해요.'},{job:'약사·약학연구원',reason:'약을 연구하고 환자에게 안내해요.'},{job:'보건교사',reason:'학교에서 건강을 지키는 일이에요.'},{job:'물리치료사',reason:'몸의 기능을 회복시켜요.'}],
+  '전기전자컴퓨터':[{job:'소프트웨어 개발자',reason:'프로그램을 만드는 일이에요.'},{job:'전자공학자',reason:'전자기기와 회로를 설계해요.'},{job:'AI 연구원',reason:'인공지능을 연구하고 개발해요.'},{job:'정보보안 전문가',reason:'디지털 세상을 안전하게 지켜요.'}],
+  '건설':         [{job:'건축가',reason:'건물과 공간을 설계해요.'},{job:'토목공학자',reason:'도로·교량·댐 등을 설계해요.'},{job:'도시계획가',reason:'더 살기 좋은 도시를 설계해요.'},{job:'건설관리자',reason:'건설 프로젝트를 효율적으로 관리해요.'}],
+  '산업안전':     [{job:'산업안전 엔지니어',reason:'작업 현장을 안전하게 만들어요.'},{job:'소방공학자',reason:'화재와 재난으로부터 사람을 지켜요.'},{job:'인간공학자',reason:'기계와 사람의 관계를 최적화해요.'},{job:'환경·안전 컨설턴트',reason:'기업의 안전 문제를 해결해요.'}],
+  '재료':         [{job:'재료공학자',reason:'새로운 소재를 연구하고 개발해요.'},{job:'반도체 연구원',reason:'작고 강력한 전자 소자를 개발해요.'},{job:'나노기술 연구원',reason:'아주 작은 세계를 탐구해요.'},{job:'신소재 개발자',reason:'미래 기술을 위한 소재를 만들어요.'}],
+  '기계':         [{job:'기계공학자',reason:'기계를 설계하고 개선해요.'},{job:'로봇공학자',reason:'미래의 로봇을 개발해요.'},{job:'자동차·항공 엔지니어',reason:'이동 수단을 설계하고 개발해요.'},{job:'제조공학자',reason:'효율적인 생산 방법을 연구해요.'}],
+  '화공고분자에너지':[{job:'화학공학자',reason:'화학 공정을 설계하고 최적화해요.'},{job:'에너지 연구원',reason:'새로운 에너지를 개발해요.'},{job:'고분자 연구원',reason:'플라스틱·섬유 등 소재를 연구해요.'},{job:'환경공학자',reason:'오염을 줄이는 기술을 개발해요.'}],
+  '교통수송':     [{job:'교통공학자',reason:'교통 시스템을 설계하고 개선해요.'},{job:'항공우주공학자',reason:'비행기와 우주선을 개발해요.'},{job:'선박해양공학자',reason:'배와 해양 구조물을 설계해요.'},{job:'물류 전문가',reason:'효율적인 물류 시스템을 만들어요.'}],
+  '미술':         [{job:'화가·일러스트레이터',reason:'그림으로 아름다움을 표현해요.'},{job:'그래픽 디자이너',reason:'시각적으로 아이디어를 표현해요.'},{job:'조각가·공예가',reason:'손으로 예술 작품을 만들어요.'},{job:'미술교사·교수',reason:'예술을 가르치고 영감을 나눠요.'}],
+  '음악':         [{job:'음악가·연주자',reason:'음악으로 감동을 전달해요.'},{job:'작곡가·편곡가',reason:'새로운 음악을 만들어요.'},{job:'음악교사·교수',reason:'음악을 가르치고 영감을 줘요.'},{job:'음악치료사',reason:'음악으로 사람들의 마음을 치유해요.'}],
+  '무용체육':     [{job:'무용가·안무가',reason:'몸으로 예술을 표현해요.'},{job:'운동선수·코치',reason:'체육 활동을 통해 최고를 추구해요.'},{job:'체육교사·트레이너',reason:'건강한 몸과 정신을 가르쳐요.'},{job:'스포츠 의학 전문가',reason:'운동 관련 건강 문제를 연구해요.'}],
+  '연극영화':     [{job:'배우·감독',reason:'이야기를 영상과 연기로 표현해요.'},{job:'시나리오 작가',reason:'영화와 드라마의 이야기를 만들어요.'},{job:'영상 편집자·VFX 전문가',reason:'영상으로 새로운 세계를 만들어요.'},{job:'무대 디자이너',reason:'공연 공간을 예술적으로 꾸며요.'}],
+  '응용예술':     [{job:'제품 디자이너',reason:'아름답고 실용적인 제품을 설계해요.'},{job:'패션 디자이너',reason:'옷과 스타일로 아름다움을 표현해요.'},{job:'UX/UI 디자이너',reason:'앱과 웹을 사람에게 맞게 설계해요.'},{job:'광고·브랜드 디자이너',reason:'브랜드의 가치를 시각화해요.'}],
+};
+
+const RIASEC_EXPLAIN={
+  R:{name:'현실형',icon:'🔧',
+     summary:'손과 몸을 써서 직접 만들고 고치는 걸 좋아해!',
+     traits:['기계·도구 다루기를 잘해','야외 활동과 몸 쓰는 일이 즐거워','눈에 보이는 결과물을 만들어내는 게 뿌듯해'],
+     keyword:'만들기·기술·현장'},
+  I:{name:'탐구형',icon:'🔬',
+     summary:'왜 그럴까? 어떻게 될까? 분석하고 연구하는 걸 좋아해!',
+     traits:['궁금한 게 생기면 깊이 파고들어','실험하고 관찰하는 과정이 재밌어','논리적으로 생각하고 답을 찾는 걸 즐겨'],
+     keyword:'연구·분석·탐구'},
+  A:{name:'예술형',icon:'🎨',
+     summary:'자유롭게 표현하고 새로운 것을 창조하는 게 좋아!',
+     traits:['그림·음악·글쓰기 등 창의적 활동에 빠져들어','정해진 틀보다 자신만의 방식이 편해','감성과 상상력이 풍부해'],
+     keyword:'창의·표현·예술'},
+  S:{name:'사회형',icon:'🤝',
+     summary:'사람들을 돕고 가르치고 함께하는 게 좋아!',
+     traits:['다른 사람 이야기를 잘 듣고 공감해','팀으로 함께하는 활동이 즐거워','누군가를 도울 때 가장 보람을 느껴'],
+     keyword:'사람·돌봄·교육'},
+  E:{name:'진취형',icon:'🚀',
+     summary:'목표를 향해 이끌고 설득하는 역할이 잘 맞아!',
+     traits:['새로운 일을 시작하고 도전하는 게 신나','팀을 이끌거나 의견을 내는 게 자연스러워','결과를 내는 것에 집중하는 편이야'],
+     keyword:'리더십·도전·설득'},
+  C:{name:'관습형',icon:'📋',
+     summary:'정확하게, 꼼꼼하게, 체계적으로 일하는 게 좋아!',
+     traits:['계획을 세우고 그대로 실행하는 게 편해','숫자나 자료를 정리하고 분석하는 걸 잘해','규칙과 절차를 잘 지키고 믿음직해'],
+     keyword:'정확·체계·꼼꼼'},
+};
+
+/* 직업 추천 매핑 (꿈 제안용) */
+const CAREER_BY_HOLLAND = {
+  R:[{job:'엔지니어·기계공학자',reason:'직접 설계하고 만드는 일이에요.'},{job:'운동선수·스포츠 코치',reason:'몸을 쓰며 기량을 발휘하는 일이에요.'},{job:'건축가·인테리어 디자이너',reason:'공간을 직접 설계하고 구현하는 일이에요.'},{job:'소방관·구조대원',reason:'위험 상황에서 직접 행동하는 일이에요.'}],
+  I:[{job:'과학연구원',reason:'실험과 연구를 통해 새로운 것을 발견하는 일이에요.'},{job:'의사·약사',reason:'증상을 분석하고 해결하는 일이에요.'},{job:'데이터 과학자',reason:'데이터를 분석해 답을 찾는 일이에요.'},{job:'수학자·물리학자',reason:'논리적 사고로 세상을 분석하는 일이에요.'}],
+  A:[{job:'디자이너',reason:'새로운 아이디어를 시각적으로 표현하는 일이에요.'},{job:'작가·시나리오 작가',reason:'상상한 이야기를 글로 풀어내는 일이에요.'},{job:'콘텐츠 크리에이터',reason:'나만의 아이디어로 콘텐츠를 만드는 일이에요.'},{job:'게임 기획자',reason:'새로운 세계와 규칙을 만들어내는 일이에요.'}],
+  S:[{job:'상담사·심리치료사',reason:'사람들의 마음을 듣고 도와주는 일이에요.'},{job:'교사·교육 전문가',reason:'학생의 성장을 돕는 일이에요.'},{job:'사회복지사',reason:'어려움을 겪는 사람들을 직접 돕는 일이에요.'},{job:'간호사·의료인',reason:'아픈 사람을 따뜻하게 돌보는 일이에요.'}],
+  E:[{job:'창업가·스타트업 CEO',reason:'새로운 아이디어로 도전하고 시작하는 일이에요.'},{job:'정치인·공직자',reason:'사람들의 의견을 모으고 이끄는 일이에요.'},{job:'마케터·PR 전문가',reason:'아이디어를 사람들에게 전달하는 일이에요.'},{job:'파일럿·우주비행사',reason:'새로운 영역에 도전하는 일이에요.'}],
+  C:[{job:'회계사·세무사',reason:'숫자와 자료를 꼼꼼히 분석하는 일이에요.'},{job:'법조인(변호사·판사)',reason:'규칙과 원칙을 다루는 일이에요.'},{job:'공무원·행정가',reason:'체계적으로 일을 처리하는 일이에요.'},{job:'데이터 분석가',reason:'정확하게 자료를 정리하고 분석하는 일이에요.'}]
+};
+
+/* ================================================================
+   상태 관리
+================================================================ */
+const STORAGE_KEY = 'careerChatbotV2';
+var state = {
+  studentId: '',
+  worry: {type:'', free:''},
+  strengths: [],       // 선택한 다중지능 강점
+  genderFilter: '',  // 'M'|'F'|''(all)
+  riasec: null,          // {R,I,A,S,E,C} — 검사 결과 또는 자체 검사
+  riasecSource: '',      // 'pdf' | 'quiz' | 'interest'
+  interestCats: [],      // 선택한 카테고리 keys
+  interestFree: '',      // 자유입력 텍스트
+  interestKeywords: [],  // 카테고리+자유입력 합산 키워드
+  figureNation: '',      // 'kor'|'world'|'both'
+  matches: [],           // [{figure, score}] 전체 정렬
+  matchesKor: [],
+  matchesWorld: [],
+  selectedFigureId: '',
+  quizAnswers: {},
+  quizIndex: 0,
+  plan: {dream:'',reason:'',link:'',qualities:'',effort:'',inspiration:''},
+  poster: {style:'디지털 일러스트 스타일', selfImage:'', symbols:'', colors:'', extra:'', generated:''},
+  desc: {description:'', prompt:'', revision:'', symbolMeaning:''},
+  posterImage: null,
+  planIndex: 0,
+  promptIndex: 0,
+  descIndex: 0,
+  step: 0,
+  stage: 'intro',
+  /* ── 3학년 전용 ── */
+  is3grade: false,
+  student3: null,   // SSGI-2 원본 데이터
+  gyeol: null       // {rank1,rank1_sub,rank2,rank2_sub,rank3,rank3_sub,scores,jinroT}
+};
+const INITIAL_STATE_JSON = JSON.stringify(state);
+
+function saveState(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} }
+function loadState(){ try{ const r=localStorage.getItem(STORAGE_KEY); if(r) state=Object.assign(state,JSON.parse(r)); }catch(e){} }
+function resetState(){ try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}; state=JSON.parse(INITIAL_STATE_JSON); }
+
+/* ================================================================
+   진행 표시줄
+================================================================ */
+const STEP_LABELS = ['시작','검사','흥미탐색','인물매칭','꿈/계획서','포스터','완성'];
+// 각 단계로 돌아갈 때 진입할 stage 이름 (0='시작'은 학번 재입력이라 뒤로가기 불허)
+const STEP_BACK_ENTRIES = [null,'strengthCheck','interestCat','figureTypeAsk','dreamAsk','posterGuide','descQ'];
+
+function goBackToStep(targetStep){
+  if(targetStep<1||targetStep>=state.step) return;
+  const label=STEP_LABELS[targetStep];
+  const ok=typeof confirm==='function'
+    ? confirm(`"${label}" 단계로 돌아갈게요.\n이후 단계의 내용은 초기화됩니다. 계속할까요?`)
+    : false;
+  if(!ok) return;
+  // 단계별 state 초기화 (이전 단계 데이터는 유지)
+  if(targetStep<=1){ state.worry={type:'',free:''}; state.strengths=[]; }
+  if(targetStep<=2){ state.interestCats=[]; state.interestFree=''; state.interestKeywords=[]; }
+  if(targetStep<=3){ state.figureNation=''; state.genderFilter=''; state.matches=[]; state.matchesKor=[]; state.matchesWorld=[]; state.selectedFigureId=''; }
+  if(targetStep<=4){ state.plan={dream:'',reason:'',link:'',qualities:'',effort:'',inspiration:''}; state.planIndex=0; }
+  if(targetStep<=5){ state.poster={style:'디지털 일러스트 스타일',selfImage:'',symbols:'',colors:'',extra:'',generated:''}; state.posterImage=null; state.promptIndex=0; }
+  if(targetStep<=6){ state.desc={description:'',prompt:'',revision:'',symbolMeaning:''}; state.descIndex=0; }
+  saveState();
+  document.getElementById('chatWindow').innerHTML='';
+  hideAllBars();
+  goStage(STEP_BACK_ENTRIES[targetStep]);
+}
+const STEP_HINTS = [
+  '학번을 입력하면\n나래가 함께 탐색해줄게!',
+  '자신을 이해하는\n첫 번째 단계야 😊',
+  '좋아하는 것들을\n찾아보자! 🔍',
+  '닮은 역사 인물을\n만나볼 시간! 🎉',
+  '미래 꿈을 구체적으로\n그려볼게 🌱',
+  'AI로 포스터를\n만들어보자 🎨',
+  '활동 완성!\n정말 잘했어 🏆'
+];
+const CHECK_SVG='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5,6 4.5,9 10.5,3"/></svg>';
+function renderProgress(){
+  const bar = document.getElementById('progressBar');
+  const last = STEP_LABELS.length-1;
+  bar.innerHTML = STEP_LABELS.map((l,i)=>{
+    const isDone=i<state.step, isActive=i===state.step;
+    const cls=(isDone?' done'+(i>0?' back-nav':''):isActive?' active':'');
+    const dotAttr=isDone&&i>0?` onclick="goBackToStep(${i})" title="${l} 단계로 돌아가기"`:'';
+    const dotInner=isDone?`<span class="num-txt"></span>${CHECK_SVG}`:`<span class="num-txt">${i+1}</span>`;
+    const lblClick=isDone&&i>0?` onclick="goBackToStep(${i})"`:'';
+    const lblBack=isDone&&i>0?`<div class="lbl-back">↩ 돌아가기</div>`:'';
+    const lblNow=isActive?`<div class="lbl-now">지금 여기</div>`:'';
+    const line=i<last?'<div class="ps-line"></div>':'';
+    return `<div class="ps${cls}"><div class="ps-col"><div class="dot"${dotAttr}>${dotInner}</div>${line}</div><div class="lbl-wrap"${lblClick}><div class="lbl">${l}</div>${lblNow}${lblBack}</div></div>`;
+  }).join('');
+  renderStrengths();
+  const hint=document.getElementById('stepHint');
+  if(hint) hint.innerHTML=(STEP_HINTS[state.step]||'').replace(/\n/g,'<br>');
+  // RIASEC 미니 바 업데이트
+  const rm=document.getElementById('riasecMini');
+  if(rm&&state.riasec&&state.riasecSource){
+    const r=state.riasec;
+    const dims=[{k:'R',l:'현실'},{k:'I',l:'탐구'},{k:'A',l:'예술'},{k:'S',l:'사회'},{k:'E',l:'진취'},{k:'C',l:'관습'}];
+    rm.style.display='';
+    rm.innerHTML='<div style="font-size:.7rem;color:var(--primary-dark);font-weight:700;margin-bottom:6px;text-align:center">나의 성향</div>'+
+      dims.map(d=>`<div class="rrow"><div class="rname">${d.l}</div><div class="rbar"><div style="width:${r[d.k]}%"></div></div></div>`).join('');
+  }
+}
+function syncStep(stage){
+  if(['intro','askSid'].includes(stage)) state.step=0;
+  else if(['quizIntro','quiz','quizResult','noDataMenu','worryCheck','worryType','worryFree','worryReact','strengthCheck'].includes(stage)) state.step=1;
+  else if(['interestCat','interestFree','figureTypeAsk','genderAsk'].includes(stage)) state.step=2;
+  else if(['matchResult','matchMenu','figureDetail','altList'].includes(stage)) state.step=3;
+  else if(['dreamAsk','dreamInput','dreamSuggest','planQ'].includes(stage)) state.step=4;
+  else if(['posterGuide','promptStyle','promptQ','posterUpload'].includes(stage)) state.step=5;
+  else if(['descQ','final'].includes(stage)) state.step=6;
+  renderProgress();
+}
+function goStage(s){ state.stage=s; syncStep(s); saveState(); renderStage(s); }
+
+/* ================================================================
+   채팅 UI 헬퍼
+================================================================ */
+const cw = ()=>document.getElementById('chatWindow');
+function isNearBottom(){const c=cw();return c.scrollHeight-c.scrollTop-c.clientHeight<120;}
+function scrollToBottom(){const c=cw();c.scrollTop=c.scrollHeight;document.getElementById('newMsgBtn').style.display='none';}
+function scrollBottom(){
+  const c=cw();
+  if(isNearBottom()){
+    const go=()=>{c.scrollTop=c.scrollHeight;};
+    if(typeof requestAnimationFrame!=='undefined') requestAnimationFrame(go); else go();
+    document.getElementById('newMsgBtn').style.display='none';
+  } else {
+    document.getElementById('newMsgBtn').style.display='block';
+  }
+}
+function escHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+
+function botSay(msgs, done){
+  if(typeof msgs==='string') msgs=[msgs];
+  let i=0;
+  function next(){
+    if(i>=msgs.length){ if(done) done(); return; }
+    const row=document.createElement('div');
+    row.className='msg-row bot';
+    row.innerHTML='<div class="avatar">🦊</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>';
+    cw().appendChild(row); scrollBottom();
+    setTimeout(()=>{ row.querySelector('.bubble').innerHTML=msgs[i]; (typeof requestAnimationFrame!="undefined"?requestAnimationFrame(scrollBottom):scrollBottom()); i++; setTimeout(next,280); }, i===0?220:380);
+  }
+  next();
+}
+function userSay(t){ const r=document.createElement('div'); r.className='msg-row user'; r.innerHTML='<div class="bubble">'+escHtml(t)+'</div>'; cw().appendChild(r); scrollBottom(); }
+function addBotRaw(html){ const r=document.createElement('div'); r.className='msg-row bot'; r.innerHTML='<div class="avatar">🦊</div><div class="bubble">'+html+'</div>'; cw().appendChild(r); scrollBottom(); }
+
+function addQR(opts, onPick){
+  const w=document.createElement('div'); w.className='quick-replies';
+  opts.forEach(o=>{
+    const b=document.createElement('button'); b.className='qr-btn'+(o.cls?' '+o.cls:''); b.textContent=o.label;
+    b.onclick=()=>{ w.querySelectorAll('button').forEach(x=>x.disabled=true); userSay(o.label); onPick(o.value!==undefined?o.value:o.label,o); };
+    w.appendChild(b);
+  });
+  cw().appendChild(w); scrollBottom(); return w;
+}
+
+function addMultiSelect(cats, onConfirm, maxSelect=99){
+  const wrap = document.createElement('div'); wrap.className='multi-select-wrap';
+  const chips = document.createElement('div'); chips.className='chips';
+  const selected = new Set();
+  cats.forEach(cat=>{
+    const b=document.createElement('button'); b.className='qr-btn'; b.textContent=cat.icon+' '+cat.label;
+    b.onclick=()=>{
+      if(selected.has(cat.key)){ selected.delete(cat.key); b.classList.remove('selected'); }
+      else if(selected.size<maxSelect){ selected.add(cat.key); b.classList.add('selected'); }
+      confirmBtn.style.display = selected.size>0 ? '' : 'none';
+    };
+    chips.appendChild(b);
+  });
+  const confirmBtn = document.createElement('button');
+  confirmBtn.className='qr-btn accent confirm-btn'; confirmBtn.textContent='선택 완료 →'; confirmBtn.style.display='none';
+  confirmBtn.onclick=()=>{
+    wrap.querySelectorAll('button').forEach(x=>x.disabled=true);
+    const chosen = cats.filter(c=>selected.has(c.key));
+    userSay(chosen.map(c=>c.icon+' '+c.label).join(', '));
+    onConfirm([...selected]);
+  };
+  wrap.appendChild(chips); wrap.appendChild(confirmBtn);
+  cw().appendChild(wrap); scrollBottom();
+}
+
+function addScale(onPick){
+  const labels=['①전혀 아니다','②아니다','③보통이다','④그렇다','⑤매우 그렇다'];
+  const w=document.createElement('div'); w.className='scale-replies';
+  labels.forEach((l,i)=>{ const b=document.createElement('button'); b.className='qr-btn'; b.textContent=l;
+    b.onclick=()=>{ w.querySelectorAll('button').forEach(x=>x.disabled=true); userSay(l); onPick(i+1); }; w.appendChild(b); });
+  cw().appendChild(w); scrollBottom();
+}
+
+/* 입력창 제어 */
+function showSidBar(){ document.getElementById('sidBar').classList.remove('hidden'); document.getElementById('textInputBar').classList.add('hidden'); document.getElementById('fileInputBar').classList.add('hidden'); }
+function showTextBar(ph, cb){ document.getElementById('sidBar').classList.add('hidden'); document.getElementById('fileInputBar').classList.add('hidden'); const bar=document.getElementById('textInputBar'); bar.classList.remove('hidden'); const inp=document.getElementById('userInput'); inp.placeholder=ph||'입력해 주세요...'; inp.value=''; state._onText=cb; inp.focus(); }
+function showFileBar(onFile,onSkip){ document.getElementById('sidBar').classList.add('hidden'); document.getElementById('textInputBar').classList.add('hidden'); document.getElementById('fileInputBar').classList.remove('hidden'); document.getElementById('posterImageInput').value=''; state._onFile=onFile; state._onSkip=onSkip; }
+function hideAllBars(){ ['sidBar','textInputBar','fileInputBar'].forEach(id=>document.getElementById(id).classList.add('hidden')); state._onText=null; }
+
+function onSidSubmit(){
+  const g=document.getElementById('sidGrade').value;
+  const c=document.getElementById('sidClass').value;
+  const n=document.getElementById('sidNum').value;
+  if(!n||n<1||n>40){ alert('번호를 입력해 주세요 (1~40)'); return; }
+  const sid=`${g}-${c}-${n.padStart(2,'0')}`;
+  hideAllBars(); userSay(sid); handleSidInput(sid);
+}
+function onSend(){
+  const inp=document.getElementById('userInput'); const t=inp.value.trim(); if(!t||!state._onText) return;
+  const cb=state._onText; inp.value=''; hideAllBars(); userSay(t); cb(t);
+}
+function onFileSend(){
+  const f=document.getElementById('posterImageInput').files[0]; if(!f){ onFileSkip(); return; }
+  const reader=new FileReader();
+  reader.onload=ev=>{ state.posterImage=ev.target.result; hideAllBars(); userSay('(포스터 이미지 첨부)'); addBotRaw('<img class="img-preview" src="'+ev.target.result+'">'); const cb=state._onFile; state._onFile=null; state._onSkip=null; if(cb) cb(); };
+  reader.readAsDataURL(f);
+}
+function onFileSkip(){ hideAllBars(); userSay('(건너뛰기)'); const cb=state._onSkip; state._onFile=null; state._onSkip=null; if(cb) cb(); }
+document.addEventListener('keydown',e=>{ if(e.target&&e.target.id==='userInput'&&e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); onSend(); } });
+
+
+/* ================================================================
+   진로 고민 데이터 + 성별 필터
+================================================================ */
+const WORRY_TYPES = [
+  {id:'unknown', label:'아직 내가 뭘 좋아하는지 모르겠어 😕'},
+  {id:'canido',  label:'꿈은 있는데 잘할 수 있을지 걱정돼 😟'},
+  {id:'parents', label:'부모님이 원하는 것과 내 꿈이 달라 😤'},
+  {id:'study',   label:'공부가 싫은데 미래가 걱정돼 😮‍💨'},
+  {id:'compare', label:'친구들은 다 아는 것 같아 불안해 😰'},
+  {id:'free',    label:'직접 말해볼게 ✍️', isFree:true}
+];
+const WORRY_REACT_MSG = {
+  unknown: ['아직 모르는 게 당연해! 중학교 때 진로가 확실한 친구가 오히려 드물어 😊','뭘 싫어하는지 아는 것도 탐색의 시작이야. 같이 찾아보자!'],
+  canido:  ['꿈이 있다는 것 자체가 이미 대단한 거야 💪','잘할 수 있을지 걱정되는 건 진지하게 생각한다는 증거야. 오늘 역사 속 인물이 힌트를 줄 거야!'],
+  parents: ['그 상황 정말 힘들 수 있어 😔','부모님도, 너도 둘 다 소중해. 오늘 탐색 결과가 대화를 시작할 수 있는 힌트가 될 수도 있어!'],
+  study:   ['공부가 싫어도 꿈을 가질 수 있어! 📚','좋아하는 걸 직업으로 연결하는 방법이 생각보다 훨씬 많아. 같이 찾아보자.'],
+  compare: ['다들 확실한 것 같지? 사실 그 친구들도 속으로 비슷한 고민을 하고 있어 😌','남들 속도 말고, 오늘은 오직 너만의 이야기를 해보자!'],
+  free:    ['고민을 나눠줘서 고마워 😊','네 이야기를 들으니 더 잘 도와줄 수 있을 것 같아. 같이 탐색해보자!']
+};
+const WORRY_FIGURE_CONNECT = {
+  unknown: n=>`<b>${n}</b>도 처음부터 자신의 길이 정해진 건 아니었어. 꾸준히 경험하면서 자신만의 강점을 발견했지. 오늘 탐색이 바로 그 첫걸음이야! 🌱`,
+  canido:  n=>`<b>${n}</b>도 수많은 실패와 두려움 속에서 포기하지 않았어. 걱정이 있다는 건 그만큼 진지하다는 뜻이야. 충분히 할 수 있어! 💪`,
+  parents: n=>`<b>${n}</b>도 주변의 시선과 기대 속에서 자신의 신념을 지켰어. 오늘 결과가 네 마음을 보여주는 첫 번째 근거가 될 수 있어. 🕊️`,
+  study:   n=>`<b>${n}</b>이 위대한 건 단순히 공부를 잘해서가 아니야. 자신이 좋아하는 걸 끝까지 파고들었기 때문이야. 네 흥미가 곧 힘이야! ✨`,
+  compare: n=>`<b>${n}</b>도 자신만의 속도로 자신의 길을 걸어갔어. 남들과 비교하지 않고 자신을 믿었기 때문이야. 넌 네만의 속도가 있어! 🌟`,
+  free:    n=>`<b>${n}</b>의 이야기가 네 고민에 작은 힌트가 되길 바라. 함께 한 걸음씩 풀어나가보자! 😊`
+};
+
+/* ================================================================
+   3학년 교과계열 결과 카드 빌더
+================================================================ */
+function buildGyeolResultSheet(s){
+  const ICONS={'인문사회':'📚','교육·사회':'🏫','자연과학':'🔬','의학':'🏥','공학·기술':'⚙️','예체능':'🎨','기타':'❓'};
+  const jinroLabels=['자기이해','진로이해','진로탐색'];
+  const jinroHtml=(s.jinroT&&s.jinroT.length)
+    ? '<div style="padding:6px 12px 2px">'+s.jinroT.map((t,i)=>
+        `<div class="trait-row"><div class="tname">${jinroLabels[i]}</div><div class="trait-bar"><div style="width:${Math.min(100,t)}%"></div></div><div class="trait-val">T${t}</div></div>`
+      ).join('')+'</div>'
+    : '';
+  return `<div class="rs-sheet">
+    <div class="rs-hdr"><span class="rs-num">SSGI-2</span><b>교과계열탐색 결과</b><span class="rs-hdrsub">${s.id||''}</span></div>
+    <table class="rs-tbl"><thead><tr><th>순위</th><th>대계열</th><th>세부계열</th></tr></thead>
+    <tbody>
+      <tr><td><b>1순위</b></td><td>${ICONS[s.rank1]||''}${s.rank1||''}</td><td><b>${s.rank1_sub||''}</b></td></tr>
+      ${s.rank2?`<tr><td>2순위</td><td>${ICONS[s.rank2]||''}${s.rank2}</td><td>${s.rank2_sub}</td></tr>`:''}
+      ${s.rank3?`<tr><td>3순위</td><td>${ICONS[s.rank3]||''}${s.rank3}</td><td>${s.rank3_sub}</td></tr>`:''}
+    </tbody></table>
+    ${jinroHtml}
+    <p class="rs-foot">※ 교과계열탐색검사(SSGI-2) 기반 결과</p>
+  </div>`;
+}
+
+/* ================================================================
+   매칭 알고리즘
+================================================================ */
+const QUIZ_TRAITS = [
+  {id:1,dim:'R'},{id:2,dim:'R'},{id:3,dim:'I'},{id:4,dim:'I'},
+  {id:5,dim:'A'},{id:6,dim:'A'},{id:7,dim:'S'},{id:8,dim:'S'},
+  {id:9,dim:'E'},{id:10,dim:'E'},{id:11,dim:'C'},{id:12,dim:'C'},
+  {id:13,dim:'R'},{id:14,dim:'I'},{id:15,dim:'S'},{id:16,dim:'E'}
+];
+const QUIZ_QUESTIONS = [
+  {id:1,text:'손으로 직접 무언가를 만들거나 고치는 것을 좋아한다.'},
+  {id:2,text:'운동, 캠핑, 야외 활동을 즐긴다.'},
+  {id:3,text:'새로운 것을 배우고 연구하는 것이 즐겁다.'},
+  {id:4,text:'복잡한 문제를 논리적으로 분석하는 것이 좋다.'},
+  {id:5,text:'그림 그리기, 음악 듣기, 글쓰기 등 창작 활동을 좋아한다.'},
+  {id:6,text:'나만의 개성 있는 방법으로 무언가를 표현하고 싶다.'},
+  {id:7,text:'다른 사람을 도와주거나 가르치는 것이 보람 있다.'},
+  {id:8,text:'친구들과 어울리고 이야기 나누는 것을 좋아한다.'},
+  {id:9,text:'사람들 앞에서 발표하거나 설득하는 것이 자신 있다.'},
+  {id:10,text:'리더 역할을 맡거나 팀을 이끄는 것이 좋다.'},
+  {id:11,text:'자료 정리, 계획 세우기 등 체계적인 일을 좋아한다.'},
+  {id:12,text:'규칙을 잘 지키고 꼼꼼하게 일 처리하는 것이 편하다.'},
+  {id:13,text:'기계나 전자제품을 다루는 것이 흥미롭다.'},
+  {id:14,text:'수학·과학 관련 활동이 재미있다.'},
+  {id:15,text:'봉사활동이나 사회 문제에 관심이 많다.'},
+  {id:16,text:'새로운 일을 시작하거나 도전하는 것이 신난다.'}
+];
+
+function computeRiasecFromQuiz(){
+  const dims={R:0,I:0,A:0,S:0,E:0,C:0};
+  const cnt={R:0,I:0,A:0,S:0,E:0,C:0};
+  QUIZ_TRAITS.forEach(t=>{ const ans=state.quizAnswers[t.id]||3; dims[t.dim]+=ans; cnt[t.dim]++; });
+  Object.keys(dims).forEach(k=>{ dims[k]=Math.round((dims[k]/(cnt[k]*5))*100); });
+  return dims;
+}
+
+function buildInterestKeywords(){
+  let kws=[];
+  state.interestCats.forEach(catKey=>{
+    const cat=INTEREST_CATEGORIES.find(c=>c.key===catKey);
+    if(cat) kws=kws.concat(cat.keywords);
+  });
+  if(state.interestFree){
+    state.interestFree.split(/[\s,，]+/).forEach(w=>{ if(w.trim()) kws.push(w.trim()); });
+  }
+  state.interestKeywords=[...new Set(kws)];
+}
+
+function computeGyeolMatches(figures){
+  const g=state.gyeol||{};
+  const sub1=g.rank1_sub||'', sub2=g.rank2_sub||'', sub3=g.rank3_sub||'';
+  return figures.map(f=>{
+    const gy=FIGURE_GYEOL[f.id]||[];
+    let score=0;
+    if(sub1&&gy.includes(sub1)) score+=50;
+    if(sub2&&gy.includes(sub2)) score+=30;
+    if(sub3&&gy.includes(sub3)) score+=20;
+    if(g.scores){ let bonus=0; gy.forEach(k=>{ if(g.scores[k]) bonus=Math.max(bonus,Math.min(8,Math.round((g.scores[k]||0)/15))); }); score+=bonus; }
+    if(score===0) score=Math.floor(Math.random()*12)+3;
+    return {figure:f, score:Math.min(100,score)};
+  }).sort((a,b)=>b.score-a.score);
+}
+
+function computeMatches(figures){
+  const r=state.riasec||{R:50,I:50,A:50,S:50,E:50,C:50};
+  const dims=['R','I','A','S','E','C'];
+  const maxDiff=dims.length*100;
+  const kws=state.interestKeywords;
+
+  return figures.map(f=>{
+    // RIASEC 거리
+    const diff=dims.reduce((s,d)=>s+Math.abs((r[d]||0)-(f[d]||0)),0);
+    const riasecScore=(1-diff/maxDiff)*100;
+    // 흥미 키워드 일치
+    const tagMatches=kws.filter(k=>f.tags&&f.tags.some(t=>t.includes(k)||k.includes(t))).length;
+    const interestScore=kws.length>0?Math.min(100,(tagMatches/Math.max(1,Math.min(kws.length,5)))*100):0;
+    const total=Math.round(riasecScore*0.7+interestScore*0.3);
+    return {figure:f, score:Math.max(0,Math.min(100,total))};
+  }).sort((a,b)=>b.score-a.score);
+}
+
+function runMatching(){
+  const gf=state.genderFilter;
+  const gFilter=f=>!gf||f.gender===gf;
+  const kor=FIGURES.filter(f=>f.nation==='kor'&&gFilter(f));
+  const world=FIGURES.filter(f=>f.nation==='world'&&gFilter(f));
+  if(state.is3grade){
+    state.matches=computeGyeolMatches(FIGURES.filter(gFilter));
+    state.matchesKor=computeGyeolMatches(kor.length?kor:FIGURES.filter(f=>f.nation==='kor'));
+    state.matchesWorld=computeGyeolMatches(world.length?world:FIGURES.filter(f=>f.nation==='world'));
+  } else {
+    buildInterestKeywords();
+    state.matches=computeMatches(FIGURES.filter(gFilter));
+    state.matchesKor=computeMatches(kor.length?kor:FIGURES.filter(f=>f.nation==='kor'));
+    state.matchesWorld=computeMatches(world.length?world:FIGURES.filter(f=>f.nation==='world'));
+  }
+  saveState();
+}
+
+function riasecBarHtml(f){
+  const dims=[{k:'R',l:'현실형'},{k:'I',l:'탐구형'},{k:'A',l:'예술형'},{k:'S',l:'사회형'},{k:'E',l:'진취형'},{k:'C',l:'관습형'}];
+  return dims.map(d=>`<div class="trait-row"><div class="tname">${d.l}</div><div class="trait-bar"><div style="width:${f[d.k]}%"></div></div><div class="trait-val">${f[d.k]}</div></div>`).join('');
+}
+function figCardHtml(m, showNation){
+  const f=m.figure;
+  const nationBadge=showNation?(f.nation==='kor'?'<span class="badge">🇰🇷 한국</span>':'<span class="badge world">🌍 세계</span>'):'';
+  return `<div class="fig-card"><div class="fig-icon">${f.icon}</div><div class="fig-meta"><h3>${f.name}</h3><div class="era">${f.era}</div>${nationBadge}<span class="badge match">일치도 ${m.score}%</span><div style="margin-top:5px">${f.keywords.map(k=>`<span class="chip">#${k}</span>`).join('')}</div></div></div><div class="subblock"><h4>📖 어떤 인물일까?</h4><p>${f.info}</p></div><div class="subblock"><h4>🏆 주요 업적</h4><p>${f.achievements}</p></div><div class="subblock"><h4>💡 배울 점</h4><p>${f.lessons}</p></div>`;
+}
+function figQnaHtml(f){
+  return `<div class="fig-card"><div class="fig-icon">${f.icon}</div><div class="fig-meta"><h3>${f.name} 더 알아보기</h3></div></div><div class="subblock"><h4>🧒 어린 시절</h4><p>${f.qna.childhood}</p></div><div class="subblock"><h4>💬 명언</h4><p>${f.qna.quote}</p></div><div class="subblock"><h4>🔭 오늘날 비슷한 직업</h4><p>${f.qna.modernJob}</p></div>`;
+}
+function getSelected(){ return FIGURES.find(f=>f.id===state.selectedFigureId); }
+
+/* ================================================================
+   스테이지 핸들러
+================================================================ */
+const SH={};
+function renderStage(s){ const fn=SH[s]; if(fn) fn(); else console.warn('unknown stage:',s); }
+
+/* ── STEP 0: 시작 ── */
+SH.intro=function(){
+  botSay(['안녕! 나는 너의 진로 탐색 친구 <b>나래</b>야 🦊','SDS 진로탐색검사 결과를 바탕으로 너와 닮은 역사인물을 찾고, 미래 꿈도 같이 그려볼 거야. 준비됐어?'],()=>{
+    addQR([{label:'응, 시작할게! 🚀',value:'go'}],()=>goStage('askSid'));
+  });
+};
+
+SH.askSid=function(){
+  botSay('먼저 학년·반·번호를 선택해줘!',()=>{ showSidBar(); });
+};
+
+
+/* ── 다중지능 강점 ── */
+const MI_LIST=[
+  {key:'lang',  icon:'📖', label:'말하기·글쓰기',  sub:'책 읽기, 발표, 일기 쓰기 좋아해'},
+  {key:'logic', icon:'🔢', label:'숫자·논리',      sub:'계산, 퍼즐, 이유 따지는 게 재밌어'},
+  {key:'space', icon:'🎨', label:'그림·만들기',    sub:'그림 그리고, 꾸미고, 뭔가 만들어'},
+  {key:'music', icon:'🎵', label:'음악·리듬',      sub:'노래 흥얼거리고 박자 감각 있어'},
+  {key:'body',  icon:'⚽', label:'운동·손재주',    sub:'몸 쓰는 거 좋아하고 손재주 있어'},
+  {key:'nature',icon:'🌿', label:'자연·동식물',    sub:'식물 키우고 동물·환경에 관심 많아'},
+  {key:'inter', icon:'🤝', label:'사람 사귀기',    sub:'친구 많고 공감 잘하고 팀에서 잘해'},
+  {key:'intra', icon:'🔍', label:'나를 잘 알아',   sub:'내 감정·생각·고민 정리 잘해'},
+  // ── 가치·태도 강점 ──
+  {key:'grit',    icon:'💪', label:'끈기·성실',     sub:'힘들어도 포기 안 하고 꾸준히 해내'},
+  {key:'passion', icon:'🔥', label:'열정·도전',     sub:'좋아하면 끝까지, 새로운 것도 겁 없이 해봐'},
+  {key:'creative',icon:'💡', label:'창의·아이디어', sub:'남들이 못 보는 기발한 생각이 잘 떠올라'},
+  {key:'focus',   icon:'🎯', label:'집중·꼼꼼',     sub:'한 번 시작하면 끝까지, 꼼꼼하게 마무리해'},
+  {key:'leader',  icon:'🌟', label:'리더십·책임',   sub:'팀을 이끌고 맡은 건 끝까지 책임져'},
+  {key:'kind',    icon:'💛', label:'배려·친절',     sub:'주변 사람 잘 챙기고 따뜻하게 대해'},
+  {key:'honest',  icon:'🗣️', label:'솔직·당당',    sub:'내 생각과 감정을 거침없이 표현해'},
+];
+function renderStrengths(){
+  const el=document.getElementById('strengthDisplay');
+  const ch=document.getElementById('strengthChips');
+  if(!el||!ch) return;
+  if(!state.strengths||!state.strengths.length){el.style.display='none';return;}
+  ch.innerHTML=state.strengths.map(s=>`<span class="sd-chip">${s.icon} ${s.label}</span>`).join('');
+  el.style.display='';
+}
+SH.strengthCheck=function(){
+  const extra=state.riasecSource==='pdf'?'방금 본 결과를 보면서 어떤 느낌이 들었어? 😊<br>':'';
+  botSay([extra+'이번엔 <b>내 장점</b>을 생각해볼게! 잘하는 것도, 내 성격·태도도 다 포함이야 😊','아래 중에서 <b>"나 이거 좀 하는데?" 또는 "나 이런 편인데?"</b> 싶은 걸 <b>최대 3개</b> 골라봐 👇'],()=>{
+    addMultiSelect(MI_LIST,(keys)=>{
+      state.strengths=keys.map(k=>MI_LIST.find(m=>m.key===k));
+      saveState(); renderStrengths();
+      const names=state.strengths.map(s=>s.icon+' '+s.label).join(' · ');
+      botSay([`<b>${names}</b> — 오, 이런 걸 잘하는구나! 멋진데? 😎`,
+        '이런 걸 잘하는 역사 인물이 누가 있는지 같이 찾아보자 🔍'],()=>goStage(state.is3grade?'figureTypeAsk':'interestCat'));
+    },3);
+  });
+};
+/* ── 진로 고민 체크인 ── */
+SH.worryCheck=function(){
+  botSay(['잠깐, 나래가 한 가지 물어봐도 돼? 😊','요즘 <b>진로에 대한 고민</b>이 있어?'],()=>{
+    addQR([
+      {label:'많이 있어 😰',value:'yes'},
+      {label:'조금 있어 😟',value:'some'},
+      {label:'별로 없어 😊',value:'no'}
+    ],(val)=>{
+      if(val==='no'){
+        botSay('다행이야! 그럼 먼저 내 강점을 알아보고 탐색 시작하자 🚀',()=>goStage('strengthCheck'));
+      } else {
+        botSay(val==='yes'?'많이 힘들었겠다... 이야기 들어볼게. 💙':'조금이라도 있구나. 이야기해줘서 고마워 😊',()=>goStage('worryType'));
+      }
+    });
+  });
+};
+SH.worryType=function(){
+  botSay('어떤 고민인지 가장 가까운 걸 골라봐! 여러 개일 수 있는데 일단 제일 큰 것으로.',()=>{
+    addQR(WORRY_TYPES.map(w=>({label:w.label,value:w.id})),(val)=>{
+      state.worry.type=val; saveState();
+      if(val==='free') goStage('worryFree'); else goStage('worryReact');
+    });
+  });
+};
+SH.worryFree=function(){
+  botSay('어떤 고민인지 편하게 이야기해줘. 나래만 보는 거야 😊',()=>{
+    showTextBar('고민을 자유롭게 적어줘...',text=>{ state.worry.free=text; saveState(); goStage('worryReact'); });
+  });
+};
+SH.worryReact=function(){
+  const msgs=WORRY_REACT_MSG[state.worry.type]||WORRY_REACT_MSG.free;
+  const extra=state.worry.free?`"${state.worry.free}" — 그 마음 잘 들었어. `:'';
+  botSay([extra?extra+msgs[0]:msgs[0], msgs[1],'자, 이제 같이 탐색해보자! 먼저 내 강점부터 확인해볼게 💪'],()=>goStage('strengthCheck'));
+};
+
+/* ── 성별 필터 선택 ── */
+SH.genderAsk=function(){
+  // 3학년은 성별 필터 없이 자동 매칭 (성별 균형은 matchResult에서 처리)
+  if(state.is3grade){
+    state.genderFilter='';
+    runMatching();
+    goStage('matchResult');
+    return;
+  }
+  botSay('한 가지 더! 어떤 성별의 인물을 찾아볼까?',()=>{
+    addQR([
+      {label:'🧑 남성 인물',value:'M'},
+      {label:'👩 여성 인물',value:'F'},
+      {label:'🔀 상관없어',value:''}
+    ],(val)=>{ state.genderFilter=val; runMatching(); goStage('matchResult'); });
+  });
+};
+
+
+
+/* ── SDS 진로탐색 결과 카드 (원본 결과지 스타일) ── */
+const RIASEC_CLR={R:'#6D28D9',I:'#1D4ED8',A:'#9333EA',S:'#EA580C',E:'#DC2626',C:'#0D9488'};
+const RIASEC_NM={R:'현실형',I:'탐구형',A:'예술형',S:'사회형',E:'진취형',C:'관습형'};
+function buildRiasecResultSheet(riasec){
+  const types=['R','I','A','S','E','C'];
+  /* 헥사곤 각도: 원본과 동일하게 R=상단왼쪽(-30°), I=상단오른쪽(30°), A=오른쪽(90°), S=하단오른쪽(150°), E=하단왼쪽(210°), C=왼쪽(270°) */
+  const ANG=[-30,30,90,150,210,270];
+  const cx=190, cy=190, RM=118;
+  const toXY=(a,r)=>{const rd=a*Math.PI/180;return [+(cx+r*Math.sin(rd)).toFixed(2),+(cy-r*Math.cos(rd)).toFixed(2)];};
+
+  /* 정렬: 유형코드 계산 */
+  const sorted=[...types].sort((a,b)=>riasec[b]-riasec[a]);
+  const code=sorted.slice(0,3).join('');
+  const maxVal=Math.max(...types.map(t=>riasec[t]),1);
+
+  let svg='';
+  /* 동심 헥사곤 (배경) */
+  const fills=['#eef2ff','#e0e7ff','#c7d2fe','#a5b4fc','none'];
+  [100,80,60,40,20].forEach((pct,pi)=>{
+    const r=RM*pct/100;
+    const pts=ANG.map(a=>toXY(a,r).join(',')).join(' ');
+    svg+=`<polygon points="${pts}" fill="${fills[pi]}" stroke="${pct===100?'#818cf8':'#c7d2fe'}" stroke-width="${pct===100?1.8:0.7}"/>`;
+  });
+  /* 축선 (점선) */
+  ANG.forEach(a=>{
+    const [x,y]=toXY(a,RM);
+    svg+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#a5b4fc" stroke-width="0.7" stroke-dasharray="4,3"/>`;
+  });
+  /* 스케일 숫자 (오른쪽 A축) */
+  [20,40,60,80,100].forEach(pct=>{
+    const [x,y]=toXY(90,RM*pct/100);
+    svg+=`<text x="${(x+4).toFixed(1)}" y="${(y+3).toFixed(1)}" font-size="8.5" fill="#94a3b8">${pct}</text>`;
+  });
+  /* 학생 폴리곤 */
+  const spts=types.map((t,i)=>{const r=RM*Math.min(riasec[t],100)/100;return toXY(ANG[i],r).join(',');}).join(' ');
+  svg+=`<polygon points="${spts}" fill="rgba(99,102,241,0.18)" stroke="#4F46E5" stroke-width="2.5" stroke-linejoin="round"/>`;
+  /* 점수 도트 + 값 */
+  types.forEach((t,i)=>{
+    const val=riasec[t];
+    const r=RM*Math.min(val,100)/100;
+    const [x,y]=toXY(ANG[i],r);
+    svg+=`<circle cx="${x}" cy="${y}" r="5" fill="${RIASEC_CLR[t]}" stroke="#fff" stroke-width="1.5"/>`;
+    /* 레이블 위치: 점에서 20px 바깥 */
+    const lr=r+20;
+    const [lx,ly]=toXY(ANG[i],lr);
+    svg+=`<text x="${lx}" y="${(ly+4).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${RIASEC_CLR[t]}">${val}</text>`;
+  });
+  /* 유형 이름 레이블 (헥사곤 바깥) */
+  const LA_OFF={R:[-6,-4],I:[6,-4],A:[10,0],S:[6,4],E:[-6,4],C:[-10,0]};
+  const LA_ANC={R:'end',I:'start',A:'start',S:'start',E:'end',C:'end'};
+  types.forEach((t,i)=>{
+    const [bx,by]=toXY(ANG[i],RM+36);
+    const [ox,oy]=LA_OFF[t]||[0,0];
+    const anc=LA_ANC[t]||'middle';
+    const lx=(bx+ox).toFixed(1), ly1=(by+oy).toFixed(1), ly2=(by+oy+13).toFixed(1);
+    svg+=`<text x="${lx}" y="${ly1}" text-anchor="${anc}" font-size="12" font-weight="800" fill="${RIASEC_CLR[t]}">${t}</text>`;
+    svg+=`<text x="${lx}" y="${ly2}" text-anchor="${anc}" font-size="10" fill="${RIASEC_CLR[t]}">${RIASEC_NM[t]}</text>`;
+  });
+
+  const svgTag=`<svg viewBox="0 0 380 380" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:380px;display:block;margin:0 auto;">${svg}</svg>`;
+
+  /* 점수표 */
+  const th=types.map(t=>`<th style="color:${RIASEC_CLR[t]}">${t}<br><small>${RIASEC_NM[t]}</small></th>`).join('');
+  const td=types.map(t=>`<td style="color:${RIASEC_CLR[t]};font-weight:700;">${riasec[t]}</td>`).join('');
+  const table=`<table class="rs-tbl"><thead><tr><th>영역</th><th>유형코드</th>${th}</tr></thead>
+    <tbody><tr><td><b>전체</b></td><td class="rs-code-td">${code}</td>${td}</tr></tbody></table>`;
+
+  return `<div class="rs-sheet">
+    <div class="rs-hdr"><span class="rs-num">03</span><b>진로성격유형</b><span class="rs-hdrsub">유형에 따른 성격 특성 정보 (단위: 백분위)</span></div>
+    ${svgTag}
+    ${table}
+    <p class="rs-foot">※ 전체 점수 기준 · 세부 영역별 결과는 실제 결과지를 참고하세요</p>
+  </div>`;
+}
+function handleSidInput(sid){
+  state.studentId=sid;
+  const grade=parseInt(sid.split('-')[0]);
+  state.is3grade=(grade===3);
+  saveState();
+
+  if(state.is3grade){
+    /* ── 3학년: SSGI-2 교과계열 데이터 조회 ── */
+    const found=(STUDENT_DATA_3||[]).find(d=>d.id===sid);
+    if(found){
+      state.student3=found;
+      state.gyeol={rank1:found.rank1,rank1_sub:found.rank1_sub,rank2:found.rank2,rank2_sub:found.rank2_sub,rank3:found.rank3,rank3_sub:found.rank3_sub,scores:found.scores||{},jinroT:found.jinroT||[]};
+      saveState();
+      const cardHtml=buildGyeolResultSheet(found);
+      botSay([`반가워! 📋 ${sid} 교과계열 결과를 찾았어.`,cardHtml,`<b>1순위: ${found.rank1_sub}</b> 계열이 제일 높게 나왔네! 탐색 시작 전에 한 가지만 물어볼게 😊`],()=>goStage('worryCheck'));
+    } else {
+      /* 데이터 없는 3학년: 계열 직접 선택 */
+      const subMap={'인문사회':['언어문학','인문학','경영경제','법학행정','사회과학'],'자연과학':['농림수산','화학생명과학환경','생활과학','수학물리천문지구'],'의학':['의료의료예과','간호보건약학'],'공학·기술':['전기전자컴퓨터','건설','산업안전','재료','기계','화공고분자에너지','교통수송'],'예체능':['미술','음악','무용체육','연극영화','응용예술'],'교육·사회':['교육']};
+      botSay([`음... ${sid} 계열 결과가 없네. 괜찮아!`,'관심 있는 계열을 직접 골라봐!'],()=>{
+        addQR([{label:'📚 인문사회',value:'인문사회'},{label:'🔬 자연과학',value:'자연과학'},{label:'🏥 의학',value:'의학'},{label:'⚙️ 공학·기술',value:'공학·기술'},{label:'🎨 예체능',value:'예체능'},{label:'🏫 교육',value:'교육·사회'}],(major)=>{
+          const subs=subMap[major]||[];
+          userSay(major+' 계열');
+          if(subs.length===1){
+            state.gyeol={rank1:major,rank1_sub:subs[0],rank2:'',rank2_sub:'',rank3:'',rank3_sub:'',scores:{},jinroT:[]};
+            state.student3=state.gyeol; saveState();
+            botSay(`${subs[0]} 계열로 탐색 시작! 😊`,()=>goStage('worryCheck'));
+          } else {
+            botSay('세부 계열도 골라봐!',()=>{
+              addQR(subs.map(s=>({label:s,value:s})),(sub)=>{
+                state.gyeol={rank1:major,rank1_sub:sub,rank2:'',rank2_sub:'',rank3:'',rank3_sub:'',scores:{},jinroT:[]};
+                state.student3=state.gyeol; saveState();
+                userSay(sub);
+                botSay(`${sub} 계열로 탐색 시작! 😊`,()=>goStage('worryCheck'));
+              });
+            });
+          }
+        });
+      });
+    }
+  } else {
+    /* ── 2학년: 기존 RIASEC 로직 ── */
+    const found=STUDENT_DATA.find(d=>d.id===sid);
+    if(found){
+      state.riasec={R:found.R,I:found.I,A:found.A,S:found.S,E:found.E,C:found.C};
+      state.riasecSource='pdf';
+      saveState();
+      const top=Object.entries(state.riasec).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([k])=>k);
+      const topLabels={R:'현실형',I:'탐구형',A:'예술형',S:'사회형',E:'진취형',C:'관습형'};
+      const cardHtml=buildRiasecResultSheet(state.riasec);
+      botSay([`반가워! 📋 ${sid} 검사 결과를 찾았어.`,cardHtml,`<b>${top.map(k=>topLabels[k]).join(' + ')}</b> 성향이네! 탐색 시작 전에 한 가지만 물어볼게 😊`],()=>goStage('worryCheck'));
+    } else {
+      botSay([`음... ${sid} 검사 결과가 없네. 괜찮아!`,'두 가지 방법 중 하나를 골라봐.'],()=>{
+        addQR([{label:'📝 짧은 자기이해 검사 하기 (16문항)',value:'quiz'},{label:'⚡ 취미·흥미만으로 바로 탐색',value:'interest'}],(val)=>{
+          if(val==='quiz') goStage('quizIntro');
+          else { state.riasecSource='interest'; goStage('worryCheck'); }
+        });
+      });
+    }
+  }
+}
+
+/* ── STEP 1: 자체 검사 (검사 결과 없는 학생) ── */
+SH.quizIntro=function(){
+  botSay(['자기이해 검사를 해볼게! 16개 문장이 나와 얼마나 비슷한지 1~5 중에서 골라줘.','정답은 없으니 솔직하게 골라줘 😊'],()=>{
+    addQR([{label:'시작! 🚀',value:'go'}],()=>{ state.quizIndex=0; goStage('quiz'); });
+  });
+};
+const QUIZ_REACTIONS=['좋아!','기억해둘게!','알겠어!','체크 완료! ✅','오케이!'];
+SH.quiz=function(){
+  const idx=state.quizIndex; const q=QUIZ_QUESTIONS[idx];
+  botSay(`<b>질문 ${idx+1}/16</b><br>${q.text}`,()=>{
+    addScale(val=>{
+      state.quizAnswers[q.id]=val; saveState();
+      let r=QUIZ_REACTIONS[Math.floor(Math.random()*QUIZ_REACTIONS.length)];
+      if(idx+1===8) r='절반 왔어! 잘하고 있어 👍';
+      if(idx+1===16) r='다 답했어! 정말 고마워 🎉';
+      botSay(r,()=>{ state.quizIndex++; if(state.quizIndex<16) goStage('quiz'); else { state.riasec=computeRiasecFromQuiz(); state.riasecSource='quiz'; saveState(); goStage('quizResult'); } });
+    });
+  });
+};
+SH.quizResult=function(){
+  const r=state.riasec;
+  const sorted=Object.entries(r).sort((a,b)=>b[1]-a[1]);
+  const top2=sorted.slice(0,2);
+  const [k1,v1]=top2[0]; const [k2,v2]=top2[1];
+  const e1=RIASEC_EXPLAIN[k1]; const e2=RIASEC_EXPLAIN[k2];
+  const total=Object.values(r).reduce((s,v)=>s+v,0)||1;
+  const pct1=Math.round(v1/total*100); const pct2=Math.round(v2/total*100);
+  // 특성 설명 카드 HTML
+  function explainCard(e,pct){
+    return `<div class="career-card" style="margin-bottom:8px">
+      <div style="font-size:1.3rem;margin-bottom:4px">${e.icon} <b>${e.name}</b> <span style="color:var(--primary);font-size:.8rem">(상위 ${pct}%)</span></div>
+      <div style="color:#444;margin-bottom:6px">${e.summary}</div>
+      <ul style="margin:0 0 0 16px;padding:0;color:#555;font-size:.85rem">
+        ${e.traits.map(t=>`<li>${t}</li>`).join('')}
+      </ul>
+      <div style="margin-top:6px;font-size:.8rem;color:var(--primary-dark)">🔑 키워드: <b>${e.keyword}</b></div>
+    </div>`;
+  }
+  botSay([
+    '검사 완료! 결과를 분석해봤어 📊',
+    `<div>${riasecBarHtml(r)}</div>`,
+    `주요 성향은 <b>${e1.name} + ${e2.name}</b>! 이게 무슨 뜻인지 알아볼까? 👇`,
+    explainCard(e1,pct1),
+    explainCard(e2,pct2),
+    `<b>${e1.name}</b>이면서 <b>${e2.name}</b>인 사람은 <b>${e1.keyword}</b>와 <b>${e2.keyword}</b>를 결합한 일에서 빛나는 경우가 많아! 이제 네 흥미를 더 탐색해보자 😊`
+  ],()=>{
+    addQR([{label:'계속하기 →',value:'go'}],()=>goStage('worryCheck'));
+  });
+};
+
+/* ── STEP 2: 흥미 탐색 ── */
+SH.interestCat=function(){
+  botSay('평소에 관심 있거나 좋아하는 분야를 골라봐! 여러 개 선택해도 돼 😊',()=>{
+    addMultiSelect(INTEREST_CATEGORIES,(selectedKeys)=>{
+      state.interestCats=selectedKeys; saveState();
+      goStage('interestFree');
+    });
+  });
+};
+SH.interestFree=function(){
+  const chosen=state.interestCats.map(k=>INTEREST_CATEGORIES.find(c=>c.key===k)?.label||k);
+  botSay(`${chosen.join(', ')}에 관심이 있구나! 더 구체적으로 뭘 좋아해? 자유롭게 적어줘. (없으면 "없음")`,()=>{
+    showTextBar('예: 유튜브 영상 편집, 강아지 키우기...',text=>{ state.interestFree=text==='없음'?'':text; saveState(); goStage('figureTypeAsk'); });
+  });
+};
+SH.figureTypeAsk=function(){
+  botSay('너의 진로성격, 관심, 취미와 비슷한 진로성격·특성을 가진 역사 인물을 찾아보려 하는데, 어떤 인물을 찾아볼까?',()=>{
+    addQR([
+      {label:'🇰🇷 한국 인물',value:'kor'},
+      {label:'🌍 세계 인물',value:'world'},
+      {label:'🔀 둘 다 보여줘',value:'both'}
+    ],(val)=>{ state.figureNation=val; goStage('genderAsk'); });
+  });
+};
+
+/* ── STEP 3: 인물 매칭 결과 ── */
+SH.matchResult=function(){
+
+  /* ── 3학년 전용: 교과계열 기반 3~4인 선택 카드 ── */
+  if(state.is3grade){
+    const pool=state.matches; // computeGyeolMatches 결과 (score 내림차순)
+    const top12=pool.slice(0,12);
+    const females=top12.filter(m=>m.figure.gender==='F');
+    const males=top12.filter(m=>m.figure.gender==='M');
+    let selected=[];
+    if(females.length>=2){ selected=[females[0],females[1],...males.slice(0,2)]; }
+    else if(females.length===1){ selected=[females[0],...males.slice(0,3)]; }
+    else { selected=males.slice(0,4); }
+    selected=selected.sort((a,b)=>b.score-a.score).slice(0,4);
+    state.selectedFigureId=selected[0].figure.id; saveState();
+
+    const sub1=(state.gyeol&&state.gyeol.rank1_sub)||'';
+    const cardsHtml=selected.map(m=>{
+      const f=m.figure;
+      const gIcon=f.gender==='F'?'👩':'🧑';
+      const nIcon=f.nation==='kor'?'🇰🇷':'🌍';
+      const kwHtml=f.keywords.map(k=>`<span style="background:#eef2ff;color:var(--primary);border-radius:4px;padding:1px 6px;font-size:.7rem">#${k}</span>`).join(' ');
+      return `<div class="match-pick-card" onclick="pickFigure3('${f.id}')">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:2rem;line-height:1">${f.icon}</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700;font-size:.95rem">${f.name} ${gIcon} ${nIcon}</div>
+            <div style="font-size:.75rem;color:#888;margin:1px 0">${f.era}</div>
+            <div style="margin:3px 0">${kwHtml}</div>
+            <div style="font-size:.75rem;color:var(--primary);font-weight:600">계열 일치 ${m.score}점</div>
+          </div>
+        </div>
+        <div style="font-size:.78rem;color:#555;margin:6px 0;line-height:1.4">${f.info}</div>
+        <button class="pick-select-btn">✓ 이 인물 선택!</button>
+      </div>`;
+    }).join('');
+
+    const msgs=['<b>'+sub1+'</b> 계열에 어울리는 역사 인물들을 찾았어! 🎉<br>누구와 닮은 점이 느껴지는지 골라봐.',
+      `<div style="display:flex;flex-direction:column;gap:10px">${cardsHtml}</div>`];
+    if(state.worry.type){
+      const cfn=WORRY_FIGURE_CONNECT[state.worry.type]||WORRY_FIGURE_CONNECT.free;
+      msgs.push('💬 <b>아까 네 고민이랑 연결해보면...</b><br>'+cfn(selected[0].figure.name));
+    }
+    botSay(msgs,()=>{});
+    return;
+  }
+
+  /* ── 2학년 기존 로직 ── */
+  const nation=state.figureNation;
+  if(nation==='both'){
+    const topK=state.matchesKor[0]; const topW=state.matchesWorld[0];
+    state.selectedFigureId=topK.figure.id;
+    const html=`<div class="dual-card">
+      <div class="side kor"><div class="side-label">🇰🇷 한국 인물 1위</div>${figCardHtml(topK,false)}<button class="pick-btn" onclick="pickFigure('${topK.figure.id}')">이 인물 선택!</button></div>
+      <div class="side world"><div class="side-label">🌍 세계 인물 1위</div>${figCardHtml(topW,false)}<button class="pick-btn" onclick="pickFigure('${topW.figure.id}')">이 인물 선택!</button></div>
+    </div>`;
+    botSay(['두구두구... 결과 나왔어! 🎉 둘 중 마음에 드는 인물을 골라봐.', html],()=>{
+      if(state.worry.type){
+        const cfn=WORRY_FIGURE_CONNECT[state.worry.type]||WORRY_FIGURE_CONNECT.free;
+        botSay('💬 <b>아까 네 고민이랑 연결해보면...</b><br>'+cfn(topK.figure.name));
+      }
+    });
+  } else {
+    const list=nation==='kor'?state.matchesKor:state.matchesWorld;
+    const top=list[0]; state.selectedFigureId=top.figure.id; saveState();
+    botSay(['두구두구... 너와 가장 닮은 인물은! 🎉', figCardHtml(top,true)],()=>{
+      if(state.worry.type){
+        const cfn=WORRY_FIGURE_CONNECT[state.worry.type]||WORRY_FIGURE_CONNECT.free;
+        botSay('💬 <b>아까 네 고민이랑 연결해보면...</b><br>'+cfn(top.figure.name),()=>goStage('matchMenu'));
+      } else { goStage('matchMenu'); }
+    });
+  }
+};
+
+function pickFigure3(id){
+  state.selectedFigureId=id; saveState();
+  const f=FIGURES.find(x=>x.id===id);
+  userSay(f.name+' 선택!');
+  botSay(`${f.icon} <b>${f.name}</b> 선택! 정말 잘 어울려 🎊`,()=>goStage('matchMenu'));
+}
+function pickFigure(id){
+  state.selectedFigureId=id; saveState();
+  const f=FIGURES.find(x=>x.id===id);
+  userSay(f.name+' 선택!');
+  botSay(`${f.name}을 선택했구나! 멋진 선택이야 🎊`,()=>goStage('matchMenu'));
+}
+
+/* ── 인물 상세 메뉴 ── */
+SH.matchMenu=function(){
+  const f=getSelected()||FIGURES[0];
+  botSay(`<b>${f.name}</b>에 대해 더 알고 싶어? 아니면 다른 인물도 볼래?`,()=>{
+    addQR([
+      {label:`📖 ${f.name} 자세히 보기`,value:'detail'},
+      {label:'🔄 다른 인물 보기',value:'alt'},
+      {label:'다음 단계로 →',value:'next'}
+    ],(val)=>{
+      if(val==='detail') goStage('figureDetail');
+      else if(val==='alt') goStage('altList');
+      else goStage('dreamAsk');
+    });
+  });
+};
+
+SH.figureDetail=function(){
+  const f=getSelected()||FIGURES[0];
+  const gy=state.is3grade?(FIGURE_GYEOL[f.id]||[]).join(', '):'';
+  const kwHtml=f.keywords.map(k=>`<span style="background:#eef2ff;color:var(--primary);border-radius:4px;padding:2px 8px;font-size:.75rem;display:inline-block;margin:2px">#${k}</span>`).join('');
+  const html=`<div style="padding:4px 0">
+    <div style="font-size:2.2rem;margin-bottom:4px">${f.icon}</div>
+    <b style="font-size:1.05rem">${f.name}</b> <span style="color:#888;font-size:.82rem">${f.era}</span>
+    <div style="margin:6px 0">${kwHtml}</div>
+    ${gy?`<div style="font-size:.78rem;color:var(--primary);margin-bottom:6px">📌 관련 계열: ${gy}</div>`:''}
+    <p style="font-size:.88rem;line-height:1.65;margin:6px 0">${f.info}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:4px 0"><b>주요 업적:</b> ${f.achievements}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:4px 0"><b>배울 점:</b> ${f.lessons}</p>
+    <hr style="border:none;border-top:1px solid #eee;margin:10px 0">
+    <p style="font-size:.85rem;line-height:1.6;margin:4px 0"><b>🧒 어린 시절:</b> ${f.qna.childhood}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:4px 0"><b>💬 명언:</b> ${f.qna.quote}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:4px 0"><b>🏢 현대 직업으로 보면:</b> ${f.qna.modernJob}</p>
+  </div>`;
+  botSay(html,()=>{ addQR([{label:'← 돌아가기',value:'back'}],()=>goStage('matchMenu')); });
+};
+
+SH.altList=function(){
+  const pool=state.matches;
+  const others=pool.slice(1,5);
+  if(!others.length){ botSay('다른 후보가 없어. 현재 인물로 계속 가보자!',()=>goStage('matchMenu')); return; }
+  botSay('이런 인물들도 너와 닮은 점이 있어! 한 명을 골라봐.',()=>{
+    const opts=others.map(m=>({label:`${m.figure.icon} ${m.figure.name} (${m.score}점)`,value:m.figure.id}));
+    opts.push({label:'← 돌아가기',value:'back'});
+    addQR(opts,(val)=>{
+      if(val==='back'){ goStage('matchMenu'); return; }
+      state.selectedFigureId=val; saveState();
+      const m2=pool.find(m=>m.figure.id===val)||pool[0];
+      botSay([`${m2.figure.icon} <b>${m2.figure.name}</b>으로 바꿨어! 👀`, figCardHtml(m2,false)],()=>goStage('matchMenu'));
+    });
+  });
+};
+
+/* ── STEP 4: 꿈·계획서 ── */
+SH.dreamAsk=function(){
+  botSay('이제 STEP 4! 너의 <b>미래 꿈</b>에 대해 이야기해볼까? 평소에 관심 있거나 되고 싶은 직업이 있어?',()=>{
+    addQR([{label:'응, 있어! 😊',value:'yes'},{label:'아직 잘 모르겠어 🤔',value:'no'}],(val)=>{
+      if(val==='yes') goStage('dreamInput'); else goStage('dreamSuggest');
+    });
+  });
+};
+
+SH.dreamInput=function(){
+  botSay('좋아! 어떤 직업이나 꿈인지 편하게 적어줘.',()=>{
+    showTextBar('예: 건축가, 교사, 데이터 과학자...',text=>{
+      state.plan.dream=text; saveState();
+      botSay(`<b>${escHtml(text)}</b>이라니, 정말 멋진 꿈이야! 그 꿈에 대해 좀 더 이야기해보자.`,()=>{
+        state.planIndex=0; goStage('planQ');
+      });
+    });
+  });
+};
+
+SH.dreamSuggest=function(){
+  const f=getSelected()||FIGURES[0];
+  let careers=[];
+  if(state.is3grade){
+    const sub1=(state.gyeol&&state.gyeol.rank1_sub)||'';
+    careers=(CAREER_BY_GYEOL[sub1]||[]).slice(0,4);
+  } else {
+    const r=state.riasec||{};
+    const top=Object.entries(r).filter(e=>e[1]).sort((a,b)=>b[1]-a[1])[0];
+    careers=(top?(CAREER_BY_HOLLAND[top[0]]||[]):[]).slice(0,4);
+  }
+  const cardsHtml=careers.map(c=>`<div style="background:#f8f9fe;border-radius:8px;padding:8px 12px;margin:4px 0;font-size:.85rem"><b>${c.job}</b><br><span style="color:#666">${c.reason}</span></div>`).join('');
+  botSay([
+    `괜찮아, 천천히 찾아가면 돼! <b>${f.name}</b>의 사례를 보면서 힌트를 찾아보자 🔍`,
+    cardsHtml?'이런 직업들은 어때?':'직업을 직접 입력해줘!',
+    ...(cardsHtml?[cardsHtml]:[])
+  ],()=>{
+    const opts=careers.map(c=>({label:c.job,value:c.job}));
+    opts.push({label:'✏️ 직접 입력할게',value:'custom'});
+    addQR(opts,(val)=>{
+      if(val==='custom'){ goStage('dreamInput'); return; }
+      state.plan.dream=val; saveState();
+      botSay(`<b>${escHtml(val)}</b>, 좋은 선택이야!`,()=>{ state.planIndex=0; goStage('planQ'); });
+    });
+  });
+};
+
+/* ── 꿈 계획서 질문 ── */
+const PLAN_QUESTIONS=[
+  {key:'reason',      q:()=>'이 꿈을 갖게 된 이유나 계기를 이야기해줄래?'},
+  {key:'link',        q:()=>`너의 강점이 <b>${(getSelected()||FIGURES[0]).name}</b>과 어떻게 닮아있는 것 같아?`},
+  {key:'qualities',   q:()=>'이 직업을 가지려면 어떤 자질이나 능력이 필요할까?'},
+  {key:'effort',      q:()=>'그 꿈을 이루기 위해 지금부터 노력해야 할 점은 뭘까?'},
+  {key:'inspiration', q:()=>`<b>${(getSelected()||FIGURES[0]).name}</b>을 보면서 너의 꿈에 도움이 될 만한 점이 있다면?`}
+];
+const PLAN_REACTIONS=['좋은 생각이야! 👍','오, 그렇구나!','멋진 답변이야 🎉','잘 적었어!','좋아, 계속 가보자!'];
+
+SH.planQ=function(){
+  const idx=state.planIndex;
+  if(idx>=PLAN_QUESTIONS.length){
+    botSay('사전계획서 작성 완료! 정말 잘했어 🎉',()=>goStage('posterGuide'));
+    return;
+  }
+  const q=PLAN_QUESTIONS[idx];
+  botSay(`<b>(${idx+1}/${PLAN_QUESTIONS.length})</b> ${q.q()}`,()=>{
+    showTextBar('생각을 자유롭게 적어줘',text=>{
+      state.plan[q.key]=text; saveState();
+      const r=PLAN_REACTIONS[Math.floor(Math.random()*PLAN_REACTIONS.length)];
+      botSay(r,()=>{ state.planIndex++; goStage('planQ'); });
+    });
+  });
+};
+
+/* ── STEP 5: 포스터 ── */
+const POSTER_STYLES=['사실적인 그림','만화 같은 카드툰 스타일','수채화 느낌','디지털 일러스트 스타일','미니멀한 포스터 디자인'];
+SH.posterGuide=function(){
+  botSay([
+    'STEP 5! 너의 꿈을 이룬 미래 모습을 <b>AI 포스터</b>로 만들어볼 거야 🎨',
+    'ChatGPT, Bing Image Creator, Canva 같은 AI 그림 도구에 명령어(프롬프트)를 입력하면 그림을 만들 수 있어. 내가 프롬프트를 같이 만들어줄게!'
+  ],()=>{ addQR([{label:'프롬프트 만들기 시작! ✏️',value:'go'}],()=>goStage('promptStyle')); });
+};
+
+SH.promptStyle=function(){
+  botSay('어떤 그림 스타일로 만들고 싶어?',()=>{
+    addQR(POSTER_STYLES.map(s=>({label:s,value:s})),(val)=>{
+      state.poster.style=val; state.promptIndex=0; saveState(); goStage('promptQ');
+    });
+  });
+};
+
+const PROMPT_QUESTIONS=[
+  {key:'symbols',q:'포스터에 넣고 싶은 상징물이 있어? (예: 책, 나침반, 지구본)',ph:'예: 책, 나침반, 지구본'},
+  {key:'colors', q:'원하는 색감이나 분위기가 있다면 알려줘.',ph:'예: 밝고 희망적인 파란색과 노란색 톤'},
+  {key:'extra',  q:'추가로 표현하고 싶은 내용이 있어? 없으면 "없음"이라고 적어줘.',ph:'예: 별이 빛나는 배경 / 없음'}
+];
+SH.promptQ=function(){
+  const idx=state.promptIndex;
+  if(idx>=PROMPT_QUESTIONS.length){
+    const dream=state.plan.dream||'나의 미래 직업';
+    let p=`${dream}으로서 활동하고 있는 모습을 그린 포스터. `;
+    p+=`스타일: ${state.poster.style||'디지털 일러스트 스타일'}. `;
+    if(state.poster.symbols) p+=`상징물: ${state.poster.symbols}. `;
+    if(state.poster.colors) p+=`색감: ${state.poster.colors}. `;
+    if(state.poster.extra&&state.poster.extra!=='없음') p+=`추가: ${state.poster.extra}. `;
+    p+='인물은 밝고 희망적인 표정으로, 배경에는 직업 관련 요소들을 자연스럽게 배치해줘.';
+    state.poster.generated=p; saveState();
+    botSay([
+      '완성! 아래 프롬프트를 복사해서 AI 그림 도구에 붙여넣어봐 👇',
+      `<div style="background:#f0f4ff;border:1px solid var(--border);border-radius:10px;padding:12px;font-size:.85rem;line-height:1.6;word-break:break-all">${escHtml(p)}</div>`,
+      'AI 도구에서 그림을 만든 다음, 마음에 드는 그림이 완성되면 돌아와줘!'
+    ],()=>{ addQR([{label:'포스터 완성했어요! →',value:'done'}],()=>goStage('posterUpload')); });
+    return;
+  }
+  const q=PROMPT_QUESTIONS[idx];
+  botSay(q.q,()=>{
+    showTextBar(q.ph,text=>{ state.poster[q.key]=text; saveState(); state.promptIndex++; goStage('promptQ'); });
+  });
+};
+
+SH.posterUpload=function(){
+  botSay('완성한 포스터 이미지를 올려줄 수 있어? (선택 사항이야, 없으면 건너뛰어도 돼)',()=>{
+    showFileBar(()=>{ state.descIndex=0; goStage('descQ'); }, ()=>{ state.descIndex=0; goStage('descQ'); });
+  });
+};
+
+/* ── STEP 6: 포스터 설명 ── */
+const DESC_QUESTIONS=[
+  {key:'description',   q:'완성한 포스터에 어떤 내용이 담겨 있는지 설명해줄래?',                                       ph:'포스터에 그려진 모습을 설명해줘'},
+  {key:'revision',      q:'AI가 처음 만들어준 그림에서 수정하거나 다시 요청한 부분이 있어? 없으면 "없음"이라고 적어도 돼.',ph:'예: 색감을 더 밝게 바꿔달라고 요청했어 / 없음'},
+  {key:'symbolMeaning', q:'포스터에 담은 상징물들은 각각 어떤 의미를 담고 있어?',                                      ph:'예: 책은 끊임없는 배움을 의미해요'}
+];
+SH.descQ=function(){
+  const idx=state.descIndex;
+  if(idx>=DESC_QUESTIONS.length){
+    state.desc.prompt=state.poster.generated; saveState();
+    botSay('포스터 설명까지 모두 완성! 이제 마지막 단계로 가볼까? 🙌',()=>goStage('final'));
+    return;
+  }
+  const q=DESC_QUESTIONS[idx];
+  botSay(q.q,()=>{
+    showTextBar(q.ph,text=>{ state.desc[q.key]=text; saveState(); state.descIndex++; goStage('descQ'); });
+  });
+};
+
+/* ── 보고서 생성 ── */
+function buildReportHtml(){
+  const f=getSelected()||FIGURES[0];
+  const g=state.gyeol||{};
+  let html='';
+  html+=`<div style="background:#f8f9fe;border-radius:10px;padding:14px 16px;margin-bottom:12px">
+    <h2 style="margin:0 0 6px;color:var(--primary)">🧭 진로 탐색 결과 보고서</h2>
+    <p style="margin:0;font-size:.9rem;color:#555">학번: ${escHtml(state.studentId)}</p>
+  </div>`;
+  if(state.is3grade){
+    html+=`<div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px">
+      <h3 style="margin:0 0 8px;color:var(--primary)">📊 교과계열 탐색 결과</h3>
+      ${buildGyeolResultSheet(g)}
+    </div>`;
+  } else {
+    const r=state.riasec||{};
+    const keys=['R','I','A','S','E','C'];
+    const labels={R:'현실형',I:'탐구형',A:'예술형',S:'사회형',E:'기업형',C:'관습형'};
+    const max=Math.max(...keys.map(k=>r[k]||0),1);
+    const bars=keys.map(k=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+      <span style="width:52px;font-size:.78rem;color:#666">${labels[k]}</span>
+      <div style="flex:1;background:#eee;border-radius:99px;height:9px"><div style="height:100%;background:var(--primary);border-radius:99px;width:${Math.round(((r[k]||0)/max)*100)}%"></div></div>
+      <span style="width:28px;text-align:right;font-size:.78rem;font-weight:700">${r[k]||0}</span></div>`).join('');
+    html+=`<div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px">
+      <h3 style="margin:0 0 8px;color:var(--primary)">📊 Holland 진로 성향</h3>${bars}</div>`;
+  }
+  html+=`<div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px">
+    <h3 style="margin:0 0 8px;color:var(--primary)">🙋 나와 닮은 역사 인물: ${f.icon} ${f.name}</h3>
+    <p style="font-size:.88rem;line-height:1.65;margin:0 0 4px">${f.info}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:0 0 4px"><b>업적:</b> ${f.achievements}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:0"><b>배울 점:</b> ${f.lessons}</p>
+    <div style="margin-top:8px">${f.keywords.map(k=>`<span style="background:#eef2ff;color:var(--primary);border-radius:4px;padding:2px 8px;font-size:.75rem;margin:2px;display:inline-block">#${k}</span>`).join('')}</div>
+  </div>`;
+  html+=`<div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px">
+    <h3 style="margin:0 0 8px;color:var(--primary)">🌱 미래 꿈 사전계획서</h3>
+    <p style="font-size:.88rem;line-height:1.7;margin:3px 0"><b>나의 꿈:</b> ${escHtml(state.plan.dream)}</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:3px 0"><b>꿈을 갖게 된 이유:</b> ${escHtml(state.plan.reason)}</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:3px 0"><b>강점과의 연결:</b> ${escHtml(state.plan.link)}</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:3px 0"><b>필요한 자질:</b> ${escHtml(state.plan.qualities)}</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:3px 0"><b>앞으로 노력할 점:</b> ${escHtml(state.plan.effort)}</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:3px 0"><b>역사 인물에게서 받은 영감:</b> ${escHtml(state.plan.inspiration)}</p>
+  </div>`;
+  html+=`<div style="border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px">
+    <h3 style="margin:0 0 8px;color:var(--primary)">🎨 미래 꿈 포스터</h3>
+    ${state.posterImage?`<img src="${state.posterImage}" style="max-width:100%;border-radius:8px;margin-bottom:8px">`:''}
+    <p style="font-size:.85rem;line-height:1.6;margin:3px 0"><b>사용한 프롬프트:</b> ${escHtml(state.desc.prompt||state.poster.generated)}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:3px 0"><b>포스터 설명:</b> ${escHtml(state.desc.description)}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:3px 0"><b>수정·보완한 점:</b> ${escHtml(state.desc.revision)}</p>
+    <p style="font-size:.85rem;line-height:1.6;margin:3px 0"><b>상징물의 의미:</b> ${escHtml(state.desc.symbolMeaning)}</p>
+  </div>`;
+  return html;
+}
+
+function downloadReport(){
+  const body=buildReportHtml();
+  const css=`body{font-family:-apple-system,"Malgun Gothic",sans-serif;padding:20px;max-width:760px;margin:0 auto;color:#2D3142}h2,h3{color:#4F6BED;margin:0 0 6px}img{max-width:100%;border-radius:8px}`;
+  const fullHtml=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>진로 탐색 결과 보고서</title><style>${css}</style></head><body>${body}</body></html>`;
+  const blob=new Blob([fullHtml],{type:'text/html'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=`진로탐색결과_${state.studentId||'학생'}.html`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+/* ── STEP 7: 완성 ── */
+SH.final=function(){
+  const body=buildReportHtml();
+  botSay([
+    '두구두구... 진로 탐색 활동 결과를 모두 정리했어! 정말 멋진 여정이었어 🎊',
+    body,
+    '아래 버튼으로 결과를 파일로 저장해서 선생님께 제출해보자!'
+  ],()=>{
+    addQR([{label:'📥 보고서 다운로드',value:'dl'}],(v)=>{
+      if(v==='dl') downloadReport();
+    });
+  });
+};
+// 초기화
+document.addEventListener('DOMContentLoaded',()=>goStage('intro'));
+</script>
+</body>
+</html>
